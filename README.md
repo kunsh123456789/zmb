@@ -1,0 +1,64 @@
+# NULL//WAVE
+
+A keyboard-only, first-person zombie wave survival game in an acid-lime / cobalt / hot-pink graphic sci-fi style. It's built with Three.js and ships as one self-contained `index.html` that you can double-click to play. It needs no server and no install.
+
+## Play
+
+Open `index.html` in a desktop browser. Chrome or Edge is recommended, and a dedicated GPU helps in ray-traced mode. Click the page once so it receives keyboard input.
+
+| Keys | Action |
+| --- | --- |
+| W A S D | Move |
+| Arrow keys | Look / aim (hold to accelerate) |
+| Space | Shoot (hold for auto) |
+| R | Reload |
+| 1 2 3 4 / Q E | Switch weapon |
+| Shift | Sprint |
+| F | Flashlight |
+| G | Toggle ray tracing |
+| Esc / P | Pause |
+
+Menus also use the keyboard: arrow keys to navigate, Enter or Space to confirm, Esc to go back. In the shop between waves, N deploys the next wave.
+
+## Content
+
+- **4 maps:** OUTPOST TAU-7 (rainforest research site, rain and lightning), SECTOR 9 (drowned neon city), DECK 03 (orbital hangar) and PLANT 26 (pink ration-processing hall).
+- **4 zombie types:**
+  - Husk: a walker.
+  - Sprinter: fast and fragile.
+  - Corrupt: glitches and teleports toward you.
+  - Brute: armored. Headshots deal extra damage.
+- **4 weapons:** VX-9 carbine, BRK-12 shotgun, HX pulse SMG and LANCE-0 piercing railgun.
+- **Between waves:** a resupply shop with damage, fire rate, magazine, reload, max HP, armor, speed and repair upgrades. Zombies sometimes drop ration packs that heal you.
+- **Sound:** all audio is synthesized at runtime with WebAudio, including gunfire, groans, rain, thunder and a dynamic music loop.
+
+## Graphics modes
+
+- **Standard:** HDR PBR rendering with dynamic shadows (moon and flashlight), image-based lighting, bloom, ACES tone mapping, fog, rain, chromatic aberration and film grain.
+- **Ray traced (hybrid):** adds a ray-tracing pass. After rasterization, a half-resolution shader traces real rays against an analytic copy of the level (up to 192 boxes plus the ground plane) and every zombie (spheres). The rays give:
+  - reflections on wet or polished floors
+  - ray-traced ambient occlusion
+  - one bounce of colored light from neon and emissive surfaces
+  - ray-marched volumetric light from the flashlight and lamps
+
+  A depth-aware filter denoises the result. This is the same hybrid approach games use for their RTX modes, not full path tracing.
+
+Settings include render scale, look speed, aim assist, volume and music. They're saved in `localStorage`.
+
+## Development
+
+```bash
+npm install
+npm run build   # writes index.html
+npm run watch   # rebuild on change
+```
+
+Source lives in `src/`:
+
+- `main.js`: game loop and state
+- `renderer.js`: pipeline and ray-tracing shaders
+- `maps/`: the four maps
+- `zombies.js`, `weapons.js`, `player.js`: gameplay
+- `audio.js`: synthesized sound
+- `textures.js`: all procedural canvas art
+- `ui.js` and `style.css`: HUD and menus
