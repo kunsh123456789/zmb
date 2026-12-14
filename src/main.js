@@ -491,7 +491,12 @@ function frame() {
     player.flash.intensity = 0;
   } else if (live) {
     player.update(dt, keys, world, settings.sens, true);
-    if (player.events.jumped) sound.jump();
+    const ev = player.events;
+    if (ev.jumped) sound.jump();
+    if (ev.double) { sound.doubleJump(); fx.burst(_p.copy(player.pos).setY(player.pos.y + 0.1), 14, [0.6, 0.9, 3], { speed: 3, up: 0.2, life: 0.35, size: 0.035, gravity: 0 }); }
+    if (ev.wallJump) { sound.wallJump(); fx.burst(_p.copy(player.pos).setY(player.pos.y + 1), 10, [2.4, 2.8, 0.3], { speed: 3, life: 0.3, size: 0.03, gravity: -6 }); }
+    if (ev.slide) sound.slide();
+    if (ev.step) sound.step(ev.step === 2);
     if (player.events.landed > 2) sound.land(player.events.landed);
     shotCtx.world = world;
     shotCtx.aimAssist = settings.aimAssist;
@@ -590,7 +595,7 @@ async function boot() {
   last = performance.now();
 }
 
-window.__game = { get state() { return state; }, G, player, zombies, arsenal, settings, pipe, startRun, selectMap, applyGraphics, openShop, nextWave, camera, get map() { return map; }, menuAction };
+window.__game = { get state() { return state; }, set state(v) { state = v; }, get world() { return world; }, G, player, zombies, arsenal, settings, pipe, startRun, selectMap, applyGraphics, openShop, nextWave, camera, get map() { return map; }, menuAction };
 
 requestAnimationFrame(frame);
 boot();

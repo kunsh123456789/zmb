@@ -14,7 +14,9 @@ Open `index.html` in a desktop browser. Chrome or Edge is recommended, and a ded
 | R | Reload |
 | 1 2 3 4 / Q E | Switch weapon |
 | Shift | Sprint (hold) |
-| X | Jump (you can land on low crates) |
+| X | Jump; press again mid-air to double jump; next to a wall to wall jump (3 before landing) |
+| C | Slide. Keeps your speed; jump out of a slide to carry momentum |
+| W (mid-air, along a wall) | Wall run |
 | F | Flashlight |
 | G | Toggle ray tracing |
 | Esc / P | Pause |

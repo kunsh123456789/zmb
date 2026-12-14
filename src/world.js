@@ -44,6 +44,24 @@ export class World {
     return g;
   }
 
+  // Nearest wall face within reach of a body at feet height y. Returns {nx, nz, d} (normal points
+  // from the wall toward the body) or null. Ignores low props, things below the feet and invisible bounds.
+  wallContact(x, z, reach, y) {
+    let best = null, bd = reach;
+    for (const c of this.colliders) {
+      if (c.noWall) continue;
+      if (c.maxY !== undefined && c.maxY < y + 1.2) continue;
+      if (c.minY !== undefined && c.minY > y + 0.6) continue;
+      const cx = Math.max(c.minX, Math.min(x, c.maxX));
+      const cz = Math.max(c.minZ, Math.min(z, c.maxZ));
+      const dx = x - cx, dz = z - cz;
+      const d = Math.hypot(dx, dz);
+      if (d < 1e-4 || d >= bd) continue;
+      bd = d; best = { nx: dx / d, nz: dz / d, d };
+    }
+    return best;
+  }
+
   collide(pos, r, yBottom = 0) {
     for (const c of this.colliders) {
       if (c.minY !== undefined && c.minY > yBottom + 1.5) continue;

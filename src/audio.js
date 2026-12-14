@@ -206,6 +206,20 @@ export class Sound {
 
   swipe(pos) { this.voice({ src: 'noise', dur: 0.2, gain: 0.35, filter: 'bandpass', ff0: 600, ff1: 2400, fq: 2, pos }); }
 
+  doubleJump() {
+    this.voice({ src: 'noise', dur: 0.22, gain: 0.18, filter: 'bandpass', ff0: 700, ff1: 3200, fq: 1.5 });
+    this.voice({ src: 'osc', wave: 'sine', f0: 220, f1: 520, dur: 0.12, gain: 0.08 });
+  }
+  wallJump() {
+    this.voice({ src: 'osc', wave: 'sine', f0: 140, f1: 60, dur: 0.1, gain: 0.3 });
+    this.voice({ src: 'noise', dur: 0.18, gain: 0.16, filter: 'bandpass', ff0: 900, ff1: 2600, fq: 1.4 });
+  }
+  slide() {
+    this.voice({ src: 'noise', dur: 0.55, attack: 0.01, gain: 0.16, filter: 'lowpass', ff0: 1800, ff1: 500 });
+  }
+  step(wall) {
+    this.voice({ src: 'noise', dur: 0.05, gain: wall ? 0.1 : 0.06, filter: 'lowpass', ff0: wall ? 1600 : 700, ff1: 200 });
+  }
   jump() { this.voice({ src: 'noise', dur: 0.09, gain: 0.12, filter: 'bandpass', ff0: 900, ff1: 1800, fq: 1.2 }); }
   land(v) {
     const k = Math.min(1, v / 9);

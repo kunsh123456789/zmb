@@ -32,6 +32,8 @@ export function addBounds(B, half) {
   B.box(0, 0, half + t / 2, half * 2 + t * 2, 6, t, inv, opts);
   B.box(-half - t / 2, 0, 0, t, 6, half * 2, inv, opts);
   B.box(half + t / 2, 0, 0, t, 6, half * 2, inv, opts);
+  // invisible boundaries are not wall-runnable
+  for (let i = 1; i <= 4; i++) B.colliders[B.colliders.length - i].noWall = true;
 }
 
 export function insideCollider(B, x, z, pad = 0.8) {
