@@ -33,10 +33,21 @@ export class World {
   }
 
   // Resolve a circle against all colliders (XZ) and the map bounds.
+  // Highest walkable top under a circle at (x,z) that is not above feet height y.
+  groundAt(x, z, r, y) {
+    let g = 0;
+    for (const c of this.colliders) {
+      if (c.maxY === undefined || c.maxY > y + 0.05 || c.maxY <= g) continue;
+      if (x + r < c.minX || x - r > c.maxX || z + r < c.minZ || z - r > c.maxZ) continue;
+      g = c.maxY;
+    }
+    return g;
+  }
+
   collide(pos, r, yBottom = 0) {
     for (const c of this.colliders) {
       if (c.minY !== undefined && c.minY > yBottom + 1.5) continue;
-      if (c.maxY !== undefined && c.maxY < 0.25) continue;
+      if (c.maxY !== undefined && (c.maxY < 0.25 || c.maxY <= yBottom + 0.05)) continue; // low, or standing on top of it
       const cx = Math.max(c.minX, Math.min(pos.x, c.maxX));
       const cz = Math.max(c.minZ, Math.min(pos.z, c.maxZ));
       const dx = pos.x - cx, dz = pos.z - cz;

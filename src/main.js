@@ -487,6 +487,8 @@ function frame() {
     player.flash.intensity = 0;
   } else if (live) {
     player.update(dt, keys, world, settings.sens, true);
+    if (player.events.jumped) sound.jump();
+    if (player.events.landed > 2) sound.land(player.events.landed);
     shotCtx.world = world;
     shotCtx.aimAssist = settings.aimAssist;
     arsenal.update(dt, keys.has('Space'), shotCtx);

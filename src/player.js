@@ -20,6 +20,11 @@ export class Player {
     this.swayX = 0;
     this.swayY = 0;
     this.hurtDir = 0;
+    this.vy = 0;
+    this.grounded = true;
+    this.jumpHeld = false;
+    this.landDip = 0;
+    this.events = { jumped: false, landed: 0 };
 
     // flashlight
     this.flash = new THREE.SpotLight(0xe8efff, 18, 45, 0.42, 0.6, 1.3);
@@ -40,6 +45,7 @@ export class Player {
   reset(start, yaw = 0) {
     if (start) this.pos.copy(start);
     this.vel.set(0, 0, 0);
+    this.pos.y = 0; this.vy = 0; this.grounded = true; this.landDip = 0;
     this.yaw = yaw; this.pitch = 0;
     this.maxHp = 100; this.hp = 100;
     this.armor = 0;
@@ -98,7 +104,9 @@ export class Player {
     }
     const len = Math.hypot(fx, fz);
     const sprint = keys.has('ShiftLeft') || keys.has('ShiftRight');
-    const speed = 5.0 * this.speedMul * (sprint && fz < 0 ? 1.45 : 1);
+    // sprint works in any direction (a bit less when backpedalling); less control in the air
+    this.sprinting = sprint && len > 0 && canMove && this.alive;
+    const speed = 5.0 * this.speedMul * (this.sprinting ? (fz > 0 ? 1.25 : 1.45) : 1);
     const sin = Math.sin(this.yaw), cos = Math.cos(this.yaw);
     let wx = 0, wz = 0;
     if (len > 0) {
@@ -106,15 +114,33 @@ export class Player {
       wx = fx * cos + fz * sin;
       wz = -fx * sin + fz * cos;
     }
-    const acc = 1 - Math.exp(-dt * 12);
+    const acc = 1 - Math.exp(-dt * (this.grounded ? 12 : 3.5));
     this.vel.x += (wx * speed - this.vel.x) * acc;
     this.vel.z += (wz * speed - this.vel.z) * acc;
     this.pos.x += this.vel.x * dt;
     this.pos.z += this.vel.z * dt;
-    world.collide(this.pos, 0.35);
+    world.collide(this.pos, 0.35, this.pos.y);
+
+    // ---------- jump (X) + gravity; can land on low crates and cars ----------
+    this.events.jumped = false; this.events.landed = 0;
+    const jumpKey = keys.has('KeyX');
+    if (jumpKey && !this.jumpHeld && this.grounded && canMove && this.alive) {
+      this.vy = 6.6; this.grounded = false; this.events.jumped = true;
+    }
+    this.jumpHeld = jumpKey;
+    this.vy -= 21 * dt;
+    let ny = this.pos.y + this.vy * dt;
+    const g = world.groundAt(this.pos.x, this.pos.z, 0.2, this.pos.y);
+    if (ny <= g) {
+      if (!this.grounded) { this.events.landed = Math.max(0.1, -this.vy); this.landDip = Math.min(0.14, -this.vy * 0.016); }
+      ny = g; this.vy = 0; this.grounded = true;
+    } else this.grounded = false;
+    this.pos.y = ny;
+    this.landDip = Math.max(0, this.landDip - dt * 0.6);
+
     const sp = Math.hypot(this.vel.x, this.vel.z);
-    this.moveAmount = Math.min(1, sp / 5);
-    this.bob += dt * sp * 1.9;
+    this.moveAmount = this.grounded ? Math.min(1, sp / 5) : this.moveAmount * Math.exp(-dt * 8);
+    if (this.grounded) this.bob += dt * sp * 1.9;
 
     // ---------- camera ----------
     this.recoilPitch *= Math.exp(-dt * 9);
@@ -124,7 +150,7 @@ export class Player {
     const cam = this.camera;
     cam.position.set(
       this.pos.x + (Math.random() - 0.5) * sh * 0.12,
-      1.65 + Math.sin(this.bob * 2) * 0.045 * this.moveAmount + (Math.random() - 0.5) * sh * 0.12,
+      this.pos.y + 1.65 - this.landDip + Math.sin(this.bob * 2) * 0.045 * this.moveAmount + (Math.random() - 0.5) * sh * 0.12,
       this.pos.z,
     );
     cam.rotation.order = 'YXZ';

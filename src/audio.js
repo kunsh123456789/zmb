@@ -199,6 +199,13 @@ export class Sound {
 
   swipe(pos) { this.voice({ src: 'noise', dur: 0.2, gain: 0.35, filter: 'bandpass', ff0: 600, ff1: 2400, fq: 2, pos }); }
 
+  jump() { this.voice({ src: 'noise', dur: 0.09, gain: 0.12, filter: 'bandpass', ff0: 900, ff1: 1800, fq: 1.2 }); }
+  land(v) {
+    const k = Math.min(1, v / 9);
+    this.voice({ src: 'osc', wave: 'sine', f0: 110, f1: 45, dur: 0.14, gain: 0.25 + k * 0.4 });
+    this.voice({ src: 'noise', dur: 0.12, gain: 0.15 + k * 0.25, filter: 'lowpass', ff0: 1400, ff1: 300 });
+  }
+
   hurt() {
     if (!this.ctx) return;
     this.voice({ src: 'osc', wave: 'sine', f0: 90, f1: 40, dur: 0.3, gain: 0.9 });
