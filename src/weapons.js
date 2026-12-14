@@ -237,17 +237,19 @@ export class Arsenal {
       this.reloadT -= dt;
       if (this.reloadT <= 0) { this.reloadT = 0; this.ammo[this.current] = st.mag; }
     }
-    if (firing && this.fireCD <= 0 && this.switchT <= 0 && this.reloadT <= 0) {
+    if (!firing && this.fireCD < 0) this.fireCD = 0;
+    // several shots per frame are allowed so the fire rate holds at low frame rates
+    for (let n = 0; n < 4 && firing && this.fireCD <= 0 && this.switchT <= 0 && this.reloadT <= 0; n++) {
       if (this.ammo[this.current] <= 0) {
         this.sound.empty();
         this.fireCD = 0.25;
         this.startReload();
-      } else {
-        this.fire(st, ctx);
-        this.fireCD = 60 / st.rpm;
-        this.ammo[this.current]--;
-        if (this.ammo[this.current] <= 0) setTimeout(() => this.startReload(), 180);
+        break;
       }
+      this.fire(st, ctx);
+      this.fireCD = Math.max(this.fireCD, -0.1) + 60 / st.rpm;
+      this.ammo[this.current]--;
+      if (this.ammo[this.current] <= 0) { setTimeout(() => this.startReload(), 180); break; }
     }
     // viewmodel animation
     const p = ctx.player;
@@ -341,7 +343,7 @@ export class Arsenal {
       if (hits.length) {
         const list = st.pierce ? hits : [hits[0]];
         for (const h of list) {
-          const killed = zombies.damage(h.z, st.dmg * dmgFalloff(h.t), h.head, d, h.point);
+          const killed = zombies.damage(h.z, st.dmg * dmgFalloff(h.t), h.head, d, h.point, { weapon: st.id, dist: h.t });
           anyHit = true; killedAny = killedAny || killed; headAny = headAny || h.head;
           if (ctx.onHit) ctx.onHit(h.z, killed, h.head);
         }

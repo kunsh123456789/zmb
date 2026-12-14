@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { ZTYPES } from './config.js';
 import { shellTex, suitTex } from './textures.js';
+import { Gore, meshesOf } from './gore.js';
 
 const EYE = {
   walker: new THREE.Color(6, 0.4, 0.2),
@@ -201,6 +202,8 @@ export class ZombieManager {
     this.list = [];
     this.onPlayerHit = null;
     this.onKill = null;
+    this.onImpact = null; // ({style, type, pos}) for hitstop / screen punch
+    this.gore = new Gore(scene, effects);
   }
 
   spawn(type, pos, hpScale, speedScale) {
@@ -218,6 +221,23 @@ export class ZombieManager {
   clear() {
     for (const z of this.list) this.scene.remove(z.model.root);
     this.list.length = 0;
+    this.gore.clear();
+  }
+
+  // Break one limb (arm or leg group) off a zombie and throw it.
+  tearLimb(z, group, dir, force = 5) {
+    const ich = ICHOR[z.type][0];
+    const parts = meshesOf(group);
+    if (!parts.length) return false;
+    group.getWorldPosition(_v);
+    for (const mm of parts) {
+      const vel = new THREE.Vector3(dir.x * force + (Math.random() - 0.5) * 3, 2 + Math.random() * 3, dir.z * force + (Math.random() - 0.5) * 3);
+      this.gore.detach(mm, vel, { spin: 14, trail: ich });
+    }
+    this.fx.chunks(_v, 18, ICHOR[z.type], { speed: 4, dir: dir.clone().multiplyScalar(0.5), size: 0.06 });
+    this.fx.burst(_v, 12, [ich[0] * 4, ich[1] * 4, ich[2] * 4], { speed: 4, size: 0.05, life: 0.35 });
+    this.sound.gib(_v, false);
+    return true;
   }
 
   // Returns sorted hits [{z, t, head, point}]
@@ -269,44 +289,123 @@ export class ZombieManager {
     return best;
   }
 
-  damage(z, amount, head, dir, point) {
+  // hit: {weapon, dist}
+  damage(z, amount, head, dir, point, hit = {}) {
     if (z.dead) return false;
     let dmg = amount * (head ? 2.2 : 1);
     if (z.def.armor && !head) dmg *= z.def.armor;
     z.hp -= dmg;
     z.flash = 0.07;
-    z.stagger = Math.min(0.25, z.stagger + (z.type === 'brute' ? 0.03 : 0.12));
+    z.stagger = Math.min(0.3, z.stagger + (z.type === 'brute' ? 0.03 : 0.14));
+    // shove: heavier hits push harder
+    if (z.type !== 'brute') { z.pos.x += dir.x * Math.min(0.3, dmg * 0.006); z.pos.z += dir.z * Math.min(0.3, dmg * 0.006); }
     const ich = ICHOR[z.type];
-    this.fx.chunks(point, head ? 14 : 8, ich, { speed: 3.5, dir: dir.clone().multiplyScalar(0.6), size: 0.05 });
-    this.fx.burst(point, head ? 10 : 5, [ich[0][0] * 3, ich[0][1] * 3, ich[0][2] * 3], { speed: 3, size: 0.04, life: 0.3, dir });
+    this.fx.chunks(point, head ? 16 : 9, ich, { speed: 4, dir: dir.clone().multiplyScalar(0.7), size: 0.05 });
+    this.fx.burst(point, head ? 12 : 6, [ich[0][0] * 3, ich[0][1] * 3, ich[0][2] * 3], { speed: 3.5, size: 0.04, life: 0.3, dir });
+    // exit spray out of the back
+    this.fx.chunks(point.clone().addScaledVector(dir, 0.3), 5, ich, { speed: 5, dir: dir.clone().multiplyScalar(1.2), size: 0.04, life: 0.9 });
+    if (Math.random() < 0.25) this.gore.splat(point.x + dir.x * 1.2, point.z + dir.z * 1.2, ich[0], 0.5);
     if (z.hp <= 0) {
-      this.kill(z, dir, head);
+      this.kill(z, dir, head, hit, point);
       return true;
+    }
+    // big non-lethal hits can tear an arm off; it keeps coming
+    if (!head && dmg >= z.maxHp * 0.35 && Math.random() < 0.55) {
+      const arm = z.model.arms.find((a) => meshesOf(a.sh).length);
+      if (arm) this.tearLimb(z, arm.sh, dir, 4);
     }
     return false;
   }
 
-  kill(z, dir, head) {
+  deathStyle(z, head, hit) {
+    if (z.type === 'brute') return 'burst';
+    if (z.type === 'glitch') return 'dissolve';
+    if (hit.weapon === 'rail') return 'rail';
+    if (hit.weapon === 'shotgun' && (hit.dist || 99) < 9) return 'burst';
+    if (head) return 'head';
+    if (hit.weapon === 'smg') return 'dissolve';
+    return 'limb';
+  }
+
+  kill(z, dir, head, hit = {}, point = null) {
     z.dead = true;
     z.state = 'dying';
     z.t = 0;
     z.fallDir = Math.atan2(dir.x, dir.z) - z.yaw;
     z.setFlash(false);
     const ich = ICHOR[z.type];
+    const hot = [ich[0][0] * 4, ich[0][1] * 4, ich[0][2] * 4];
     const c = z.torsoPos.clone();
-    this.fx.chunks(c, z.type === 'brute' ? 80 : 40, ich, { speed: 5, size: 0.07, life: 2 });
-    this.fx.burst(c, 30, [ich[0][0] * 4, ich[0][1] * 4, ich[0][2] * 4], { speed: 5, size: 0.05, life: 0.6 });
-    this.sound.death(c, z.type === 'brute');
-    if (z.type === 'glitch') {
-      // collapses into pixels immediately
-      this.fx.chunks(c, 120, ich, { speed: 7, size: 0.08, life: 2.2 });
-      z.t = 1.0;
+    const m = z.model;
+    const style = this.deathStyle(z, head, hit);
+    z.style = style;
+    const big = z.type === 'brute';
+    this.fx.chunks(c, big ? 60 : 24, ich, { speed: 5, size: 0.07, life: 2 });
+    this.fx.burst(c, 20, hot, { speed: 5, size: 0.05, life: 0.5 });
+    this.sound.death(c, big);
+    this.gore.splat(z.pos.x, z.pos.z, ich[0], big ? 2.6 : 1.4);
+
+    if (style === 'burst') {
+      // the whole body comes apart outward from the hit
+      const from = point || c;
+      for (const mm of meshesOf(m.root)) {
+        mm.getWorldPosition(_v);
+        _d.subVectors(_v, from).setY(0).normalize();
+        const f = 4 + Math.random() * (big ? 6 : 8);
+        const vel = new THREE.Vector3(_d.x * f * 0.6 + dir.x * f * 0.7, 2.5 + Math.random() * 5, _d.z * f * 0.6 + dir.z * f * 0.7);
+        this.gore.detach(mm, vel, { spin: 16, trail: ich[0], life: 5 + Math.random() * 2 });
+      }
+      this.fx.chunks(c, big ? 140 : 80, ich, { speed: big ? 9 : 7, size: 0.08, life: 2.2 });
+      this.fx.burst(c, 60, hot, { speed: 8, size: 0.06, life: 0.5 });
+      this.fx.ring(z.pos, [hot[0] * 0.6, hot[1] * 0.6, hot[2] * 0.6], big ? 6 : 3.5, big ? 0.6 : 0.4);
+      for (let i = 0; i < (big ? 6 : 3); i++) this.gore.splat(z.pos.x + (Math.random() - 0.5) * 4 + dir.x * 2, z.pos.z + (Math.random() - 0.5) * 4 + dir.z * 2, ich[0], 0.8 + Math.random());
+      this.sound.gib(c, true);
+      z.remove = true; this.scene.remove(m.root);
+    } else if (style === 'rail') {
+      // vaporised: thrown down the beam and burnt away
+      for (const mm of meshesOf(m.root)) {
+        const f = 9 + Math.random() * 7;
+        const vel = new THREE.Vector3(dir.x * f + (Math.random() - 0.5) * 2, 1.5 + Math.random() * 3, dir.z * f + (Math.random() - 0.5) * 2);
+        this.gore.detach(mm, vel, { spin: 18, burn: [0.8, 1, 6], life: 1.2 });
+      }
+      this.fx.burst(c, 70, [0.8, 1, 6], { speed: 6, size: 0.05, life: 0.7, dir });
+      this.fx.ring(z.pos, [0.6, 0.8, 5], 3, 0.35);
+      this.sound.gib(c, true);
+      z.remove = true; this.scene.remove(m.root);
+    } else if (style === 'head') {
+      // head pops, neck fountains while the body drops
+      const parts = meshesOf(m.neck);
+      for (const mm of parts) {
+        if (mm.geometry === kit().g.head) { mm.visible = false; continue; } // the head itself bursts
+        this.gore.detach(mm, new THREE.Vector3(dir.x * 5 + (Math.random() - 0.5) * 3, 4 + Math.random() * 3, dir.z * 5 + (Math.random() - 0.5) * 3), { spin: 20, trail: ich[0] });
+      }
+      this.fx.chunks(z.headPos, 50, ich, { speed: 6, dir: dir.clone().multiplyScalar(0.8), size: 0.07, life: 1.8 });
+      this.fx.burst(z.headPos, 40, hot, { speed: 6, size: 0.06, life: 0.45 });
+      this.sound.gib(z.headPos, false);
+      z.fountain = 0.9;
+    } else if (style === 'limb') {
+      // tear off whatever limb is nearest the shot
+      const groups = [...m.arms.map((a) => a.sh), ...m.legs.map((l) => l.leg)];
+      let best = null, bd = 1e9;
+      for (const gp of groups) {
+        gp.getWorldPosition(_v);
+        const dd = point ? _v.distanceToSquared(point) : Math.random();
+        if (dd < bd && meshesOf(gp).length) { bd = dd; best = gp; }
+      }
+      if (best) this.tearLimb(z, best, dir, 6);
+    } else if (style === 'dissolve') {
+      // pulse-disintegrates into glowing cubes, part by part
+      z.dissolve = meshesOf(m.root).sort(() => Math.random() - 0.5);
+      z.dissolveCol = z.type === 'glitch' ? [4, 0.5, 3.5] : [0.5, 2.6, 3.4];
+      if (z.type === 'glitch') this.fx.chunks(c, 100, ich, { speed: 7, size: 0.08, life: 2.2 });
     }
+    if (this.onImpact) this.onImpact({ style, type: z.type, head, pos: c, color: ich[0] });
     if (this.onKill) this.onKill(z, head);
   }
 
   update(dt, t, player, world, rt) {
     const ppos = player.pos;
+    this.gore.update(dt);
     for (const z of this.list) {
       z.t += dt;
       const m = z.model;
@@ -326,6 +425,22 @@ export class ZombieManager {
         continue;
       }
       if (z.state === 'dying') {
+        if (z.fountain > 0) { // neck spray after a head pop
+          z.fountain -= dt;
+          m.neck.getWorldPosition(_v);
+          this.fx.chunks(_v, 2, ICHOR[z.type], { speed: 2.5 * Math.max(0.3, z.fountain), size: 0.045, life: 1, dir: _h.set(0, 2.5, 0) });
+        }
+        if (z.dissolve) { // remove a few parts per frame, each popping into light
+          const n = Math.max(1, Math.ceil(z.dissolve.length * dt / Math.max(0.05, 0.45 - z.t)));
+          for (let i = 0; i < n && z.dissolve.length; i++) {
+            const mm = z.dissolve.pop();
+            mm.getWorldPosition(_v);
+            mm.visible = false;
+            this.fx.burst(_v, 10, z.dissolveCol, { speed: 2.5, up: 1.5, size: 0.05, life: 0.5, gravity: 2 });
+            this.fx.chunks(_v, 2, [[0.05, 0.05, 0.05]], { speed: 2, size: 0.05, life: 1 });
+          }
+          if (!z.dissolve.length) { z.remove = true; this.scene.remove(m.root); continue; }
+        }
         const k = Math.min(1, z.t / 0.55);
         m.body.rotation.x = k * 1.45 * Math.cos(z.fallDir || 0);
         m.body.rotation.z = -k * 1.45 * Math.sin(z.fallDir || 0) * 0.6;
@@ -429,7 +544,7 @@ export class ZombieManager {
     if (rt) {
       rt.beginSpheres();
       for (const z of this.list) {
-        if (z.state === 'dying' && z.t > 0.3) continue;
+        if (z.remove || (z.state === 'dying' && z.t > 0.3)) continue;
         const s = z.def.scale;
         rt.writeSphere(z.torsoPos.x, z.torsoPos.y, z.torsoPos.z, 0.33 * s, PROXY_COL[z.type], 0);
         rt.writeSphere(z.headPos.x, z.headPos.y, z.headPos.z, 0.18 * s, PROXY_COL[z.type], 0);

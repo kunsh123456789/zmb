@@ -279,6 +279,9 @@ uniform float uExposure;
 uniform float uDamage;
 uniform float uGlitch;
 uniform float uLowHealth;
+uniform float uSpeed;
+uniform float uKick;
+uniform vec3 uKickCol;
 uniform float uSat;
 uniform vec3 uLift;
 float h1(float n){ return fract(sin(n) * 43758.5453); }
@@ -300,7 +303,9 @@ void main(){
     if(r < g * 0.35) uv.x += (h1(row * 7.1 + uTime) - 0.5) * 0.08 * g;
   }
   vec2 cc = uv - 0.5;
-  float ab = 0.0015 + dot(cc, cc) * 0.006 + g * 0.012;
+  // speed: slight radial zoom-blur at the edges; kill punch: aberration spike
+  uv -= cc * uKick * 0.012;
+  float ab = 0.0015 + dot(cc, cc) * (0.006 + uSpeed * 0.02) + g * 0.012 + uKick * 0.01;
   vec3 col;
   col.r = texture2D(tDiffuse, uv + cc * ab * 2.0).r;
   col.g = texture2D(tDiffuse, uv).g;
@@ -315,6 +320,17 @@ void main(){
   col *= mix(0.55, 1.0, vig);
   float pulse = 0.5 + 0.5 * sin(uTime * 5.0);
   col = mix(col, vec3(1.0, 0.13, 0.05), (1.0 - vig) * (uDamage * 0.8 + uLowHealth * 0.35 * pulse));
+  // speed lines: thin radial streaks at the screen edges
+  if(uSpeed > 0.01){
+    float ang = atan(cc.y, cc.x);
+    float id = floor(ang * 72.0 / 6.2831853);
+    float on = step(0.82, h1(id * 3.7 + floor(uTime * 18.0)));
+    float rad = length(cc * vec2(1.6, 1.0));
+    float streak = on * smoothstep(0.32, 0.75, rad) * (1.0 - abs(fract(ang * 72.0 / 6.2831853) - 0.5) * 2.0);
+    col += vec3(0.85, 0.95, 1.0) * streak * uSpeed * 0.32;
+  }
+  // kill punch: brief flash toward the kill colour at the edges
+  col = mix(col, uKickCol, uKick * 0.18 * (1.0 - vig * 0.7));
   // grain + scanline
   float n = h2(gl_FragCoord.xy + fract(uTime) * 100.0) - 0.5;
   col += n * 0.022;
@@ -411,6 +427,9 @@ export class Pipeline {
         uDamage: { value: 0 },
         uGlitch: { value: 0 },
         uLowHealth: { value: 0 },
+        uSpeed: { value: 0 },
+        uKick: { value: 0 },
+        uKickCol: { value: new THREE.Color(1, 1, 1) },
         uSat: { value: 1.15 },
         uLift: { value: new THREE.Color(0, 0, 0) },
       },

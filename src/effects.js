@@ -140,6 +140,16 @@ export class Effects {
     if (drift) s.v.add(drift);
   }
 
+  // expanding ground shockwave
+  ring(pos, color = [3, 3, 3], radius = 3, life = 0.45) {
+    if (!this.ringGeo) this.ringGeo = new THREE.RingGeometry(0.85, 1, 48).rotateX(-Math.PI / 2);
+    const mat = new THREE.MeshBasicMaterial({ color: new THREE.Color(...color), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
+    const m = new THREE.Mesh(this.ringGeo, mat);
+    m.position.set(pos.x, 0.06, pos.z);
+    this.scene.add(m);
+    this.beams.push({ m, life, max: life, ring: radius });
+  }
+
   hole(pos, normal, size = 0.09) {
     let m;
     if (this.holes.length < 120) { m = new THREE.Mesh(this.holeGeo, this.holeMat); m.renderOrder = 1; this.scene.add(m); this.holes.push(m); }
@@ -295,6 +305,7 @@ export class Effects {
       if (b.life <= 0) { this.scene.remove(b.m); b.m.material.dispose(); this.beams.splice(i, 1); continue; }
       const k = b.life / b.max;
       b.m.material.opacity = k;
+      if (b.ring) { const r = 0.2 + (1 - k * k) * b.ring; b.m.scale.set(r, 1, r); continue; }
       b.m.scale.set(0.3 + (1 - k) * 1.5, 12 * k + 0.5, 0.3 + (1 - k) * 1.5);
     }
 

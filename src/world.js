@@ -62,10 +62,27 @@ export class World {
     return best;
   }
 
-  collide(pos, r, yBottom = 0) {
+  // Top of a climbable block at (x,z) between y+lo and y+hi, with standing room above; else null.
+  ledgeTop(x, z, y, lo, hi) {
+    let top = null;
+    for (const c of this.colliders) {
+      if (c.maxY === undefined || c.noWall) continue;
+      if (x < c.minX - 0.05 || x > c.maxX + 0.05 || z < c.minZ - 0.05 || z > c.maxZ + 0.05) continue;
+      if (c.maxY > y + lo && c.maxY <= y + hi) { if (top === null || c.maxY > top) top = c.maxY; }
+    }
+    if (top === null) return null;
+    for (const c of this.colliders) { // something taller stacked there?
+      if (x < c.minX || x > c.maxX || z < c.minZ || z > c.maxZ) continue;
+      if (c.maxY === undefined || (c.maxY > top + 0.05 && (c.minY === undefined || c.minY < top + 1.7))) return null;
+    }
+    return top;
+  }
+
+  // step: things whose top is within `step` of the feet are walked onto instead of blocking
+  collide(pos, r, yBottom = 0, step = 0.05) {
     for (const c of this.colliders) {
       if (c.minY !== undefined && c.minY > yBottom + 1.5) continue;
-      if (c.maxY !== undefined && (c.maxY < 0.25 || c.maxY <= yBottom + 0.05)) continue; // low, or standing on top of it
+      if (c.maxY !== undefined && (c.maxY < 0.25 || c.maxY <= yBottom + step)) continue; // low, or standing on top of it
       const cx = Math.max(c.minX, Math.min(pos.x, c.maxX));
       const cz = Math.max(c.minZ, Math.min(pos.z, c.maxZ));
       const dx = pos.x - cx, dz = pos.z - cz;

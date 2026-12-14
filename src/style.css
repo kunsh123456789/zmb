@@ -220,3 +220,14 @@ kbd.wide { min-width: 5em; }
   .compass { display: none; }
 }
 @media (prefers-reduced-motion: reduce) { .banner.on .b-main { animation: none; } .map { transition: none; } }
+
+/* movement HUD: dash charges + speedometer under the crosshair */
+.mv { position: absolute; left: 50%; top: calc(50% + 30px); transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: 4px; pointer-events: none; }
+.mv-dash { display: flex; gap: 4px; }
+.mv-dash i { position: relative; width: 22px; height: 4px; background: rgba(236,236,230,.18); overflow: hidden; }
+.mv-dash i u { position: absolute; inset: 0 auto 0 0; width: 0; background: rgba(236,236,230,.5); }
+.mv-dash i.on { background: var(--lime); box-shadow: 0 0 6px rgba(200,255,0,.6); }
+.mv-dash i.on u { display: none; }
+.mv b { font: 700 11px/1 var(--mono); color: rgba(236,236,230,.7); letter-spacing: .05em; min-height: 11px; }
+.mv b.fast { color: var(--lime); }
+.mv.wr .mv-dash i.on { background: #fff; }

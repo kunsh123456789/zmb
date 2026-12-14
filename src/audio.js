@@ -198,6 +198,15 @@ export class Sound {
     for (let i = 0; i < 4; i++) this.voice({ src: 'osc', wave: 'square', f0: 200 + Math.random() * 3000, dur: 0.03, gain: 0.06, at: i * 0.05, pos });
   }
 
+  // wet crunch for dismemberment; big = full burst
+  gib(pos, big) {
+    if (!this.ctx) return;
+    this.voice({ src: 'noise', dur: big ? 0.35 : 0.18, gain: big ? 0.7 : 0.4, filter: 'lowpass', ff0: big ? 2200 : 1600, ff1: 200, pos });
+    this.voice({ src: 'osc', wave: 'sine', f0: big ? 120 : 180, f1: 40, dur: big ? 0.3 : 0.12, gain: big ? 0.7 : 0.3, pos });
+    this.voice({ src: 'noise', dur: 0.06, gain: 0.25, filter: 'bandpass', ff0: 3800, fq: 3, at: 0.02, pos });
+    if (big) this.voice({ src: 'noise', dur: 0.5, gain: 0.25, filter: 'bandpass', ff0: 500, ff1: 150, fq: 0.8, at: 0.05, pos });
+  }
+
   teleport(pos) {
     if (!this.ctx) return;
     for (let i = 0; i < 6; i++) this.voice({ src: 'osc', wave: 'square', f0: 300 + Math.random() * 2500, dur: 0.04, gain: 0.08, at: i * 0.03, pos });
@@ -213,6 +222,29 @@ export class Sound {
   wallJump() {
     this.voice({ src: 'osc', wave: 'sine', f0: 140, f1: 60, dur: 0.1, gain: 0.3 });
     this.voice({ src: 'noise', dur: 0.18, gain: 0.16, filter: 'bandpass', ff0: 900, ff1: 2600, fq: 1.4 });
+  }
+  dash() {
+    this.voice({ src: 'noise', dur: 0.2, gain: 0.3, filter: 'bandpass', ff0: 2400, ff1: 500, fq: 1.2 });
+    this.voice({ src: 'osc', wave: 'sawtooth', f0: 300, f1: 90, dur: 0.14, gain: 0.06, filter: 'lowpass', ff0: 1200 });
+  }
+  mantle() {
+    this.voice({ src: 'noise', dur: 0.12, gain: 0.12, filter: 'lowpass', ff0: 900, ff1: 300 });
+    this.voice({ src: 'osc', wave: 'sine', f0: 120, f1: 70, dur: 0.08, gain: 0.15, at: 0.12 });
+  }
+  // continuous wind that rises with speed
+  setWind(speed) {
+    if (!this.ctx) return;
+    if (!this.wind) {
+      const src = this.ctx.createBufferSource(); src.buffer = this.white; src.loop = true;
+      const f = this.ctx.createBiquadFilter(); f.type = 'bandpass'; f.Q.value = 0.7; f.frequency.value = 500;
+      const g = this.ctx.createGain(); g.gain.value = 0;
+      src.connect(f); f.connect(g); g.connect(this.master); src.start();
+      this.wind = { f, g };
+    }
+    const k = Math.max(0, Math.min(1, (speed - 7) / 15));
+    const now = this.ctx.currentTime;
+    this.wind.g.gain.setTargetAtTime(k * k * 0.22, now, 0.08);
+    this.wind.f.frequency.setTargetAtTime(400 + k * 1600, now, 0.1);
   }
   slide() {
     this.voice({ src: 'noise', dur: 0.55, attack: 0.01, gain: 0.16, filter: 'lowpass', ff0: 1800, ff1: 500 });

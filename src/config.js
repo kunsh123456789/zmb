@@ -108,7 +108,11 @@ export const MAPS = [
 export const DEFAULT_SETTINGS = {
   graphics: 'standard', // 'standard' | 'rt'
   scale: 1, // render scale
-  sens: 1, // look sensitivity
+  sens: 1, // arrow-key look sensitivity
+  look: 'keys', // 'keys' (arrow keys) | 'mouse' (mouse / touchpad with pointer lock)
+  mouseSens: 1,
+  invertY: false,
+  speedo: true, // speedometer under the crosshair
   aimAssist: true,
   volume: 0.8,
   music: true,

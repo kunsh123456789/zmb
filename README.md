@@ -17,6 +17,19 @@ Open `index.html` in a desktop browser. Chrome or Edge is recommended, and a ded
 | X | Jump; press again mid-air to double jump; next to a wall to wall jump (3 before landing) |
 | C | Slide. Keeps your speed; jump out of a slide to carry momentum |
 | W (mid-air, along a wall) | Wall run |
+| V | Dash (2 charges, brief invulnerability) |
+
+Movement is momentum based: slides, dashes and wall kicks build speed that bleeds off slowly, a
+well-timed jump on landing keeps all of it, tapping X does a short hop, waist-high ledges are
+climbed automatically and small steps are walked up. Physics runs at a fixed 120 Hz so the game
+moves at the same speed at any frame rate.
+
+Look with the arrow keys, or switch **Settings → Look with → Mouse / touchpad** (click to capture the
+pointer; left click also shoots). Mouse sensitivity and invert Y are in Settings too.
+
+Kills are weapon specific: shotgun blasts at close range burst husks apart, the railgun vaporises
+them down the beam, headshots pop heads, body shots tear limbs off, and the pulse SMG dissolves them
+into light. Heavy hits can rip an arm off a husk that keeps coming.
 | F | Flashlight |
 | G | Toggle ray tracing |
 | Esc / P | Pause |

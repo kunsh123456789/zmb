@@ -164,6 +164,8 @@ const G = {
   spawnQ: [], roster: null, spawnT: 0, phase: 'combat', interT: 0, levels: {}, flowT: 0, bonus: 0, startDelay: 0,
 };
 let dmgFlash = 0;
+let hitstop = 0, kick = 0;
+const kickCol = new THREE.Color(1, 1, 1);
 let deathT = 0;
 
 const menuNav = new ListNav($('menu-items'), (li) => menuAction(li.dataset.act));
@@ -190,6 +192,7 @@ function selectMap(i) {
 
 function toMenu() {
   state = 'menu';
+  releaseMouse();
   zombies.clear();
   clearPickups();
   fx.clear();
@@ -231,7 +234,11 @@ function settingRows() {
   return [
     { k: 'graphics', label: 'Graphics', value: settings.graphics === 'rt' ? 'Ray traced' : 'Standard' },
     { k: 'scale', label: 'Render scale', value: `${Math.round(settings.scale * 100)}%` },
-    { k: 'sens', label: 'Look speed', value: settings.sens.toFixed(1) },
+    { k: 'look', label: 'Look with', value: settings.look === 'mouse' ? 'Mouse / touchpad' : 'Arrow keys' },
+    { k: 'sens', label: 'Arrow look speed', value: settings.sens.toFixed(1) },
+    { k: 'mouseSens', label: 'Mouse sensitivity', value: settings.mouseSens.toFixed(1) },
+    { k: 'invertY', label: 'Invert mouse Y', value: settings.invertY ? 'On' : 'Off' },
+    { k: 'speedo', label: 'Speedometer', value: settings.speedo ? 'On' : 'Off' },
     { k: 'aimAssist', label: 'Aim assist', value: settings.aimAssist ? 'On' : 'Off' },
     { k: 'volume', label: 'Volume', value: `${Math.round(settings.volume * 100)}` },
     { k: 'music', label: 'Music', value: settings.music ? 'On' : 'Off' },
@@ -249,6 +256,10 @@ function changeSetting(d) {
   if (k === 'graphics') { settings.graphics = settings.graphics === 'rt' ? 'standard' : 'rt'; applyGraphics(); }
   else if (k === 'scale') { const i = SCALES.indexOf(settings.scale); settings.scale = SCALES[Math.max(0, Math.min(2, (i < 0 ? 2 : i) + d))]; pipe.setScale(settings.scale); onResize(); }
   else if (k === 'sens') settings.sens = Math.round(Math.max(0.4, Math.min(2.5, settings.sens + d * 0.1)) * 10) / 10;
+  else if (k === 'look') { settings.look = settings.look === 'mouse' ? 'keys' : 'mouse'; if (settings.look === 'keys') releaseMouse(); }
+  else if (k === 'mouseSens') settings.mouseSens = Math.round(Math.max(0.2, Math.min(4, settings.mouseSens + d * 0.1)) * 10) / 10;
+  else if (k === 'invertY') settings.invertY = !settings.invertY;
+  else if (k === 'speedo') settings.speedo = !settings.speedo;
   else if (k === 'aimAssist') settings.aimAssist = !settings.aimAssist;
   else if (k === 'volume') { settings.volume = Math.round(Math.max(0, Math.min(1, settings.volume + d * 0.1)) * 10) / 10; sound.setVolume(settings.volume); }
   else if (k === 'music') { settings.music = !settings.music; sound.musicOn = settings.music; }
@@ -277,6 +288,7 @@ function startRun() {
   world.updateFlow(player.pos.x, player.pos.z);
   ui.only('hud');
   state = 'playing';
+  grabMouse();
   nextWave();
 }
 
@@ -288,6 +300,7 @@ function nextWave() {
   G.phase = 'combat';
   ui.only('hud');
   state = 'playing';
+  grabMouse();
   const boss = G.wave % 5 === 0;
   ui.banner(`Wave ${String(G.wave).padStart(2, '0')}`, boss ? 'Heavy signatures detected. Brutes inbound.' : `${G.spawnQ.length} hostiles inbound`, boss);
   sound.waveStart();
@@ -317,6 +330,7 @@ function waveCleared() {
 
 function openShop() {
   state = 'shop';
+  releaseMouse();
   arsenal.refill();
   ui.renderShop({ ...G, hp: player.hp, maxHp: player.maxHp }, G.levels, arsenal.owned);
   ui.show('shop', true);
@@ -352,6 +366,7 @@ function shopBuy(id) {
 
 function gameOver() {
   state = 'over';
+  releaseMouse();
   deathT = 0;
   sound.gameOver();
   if (map.setAlarm) map.setAlarm(false);
@@ -363,14 +378,25 @@ function gameOver() {
   setTimeout(() => { if (state === 'over') { ui.show('over', true); overNav.set(0); } }, 1400);
 }
 
-function pause() { state = 'paused'; ui.show('pause', true); pauseNav.set(0); }
-function resume() { ui.show('pause', false); state = 'playing'; }
+function pause() { state = 'paused'; releaseMouse(); ui.show('pause', true); pauseNav.set(0); }
+function resume() { ui.show('pause', false); state = 'playing'; grabMouse(); }
 
 zombies.onKill = (z, head) => {
   const r = z.def.reward + (head ? 25 : 0);
   G.credits += r; G.earned += r; G.kills++;
   if (head) G.heads++;
   if (Math.random() < (z.type === 'brute' ? 0.6 : 0.09)) dropRation(z.pos);
+};
+// kill feedback: brief hitstop, screen punch tinted with the ichor, camera shake on big ones
+let lastStop = 0;
+zombies.onImpact = ({ style, type, head, color }) => {
+  const big = style === 'burst' || style === 'rail';
+  const stop = type === 'brute' ? 0.11 : big ? 0.06 : head ? 0.045 : 0.03;
+  if (t - lastStop > 0.12 || stop > 0.05) { hitstop = Math.max(hitstop, stop); lastStop = t; }
+  kick = Math.min(1, kick + (big ? 0.9 : head ? 0.6 : 0.4));
+  kickCol.setRGB(color[0], color[1], color[2]);
+  if (big) player.shake = Math.min(1, player.shake + (type === 'brute' ? 0.5 : 0.25));
+  if (big) player.fovKick = Math.max(player.fovKick, 3);
 };
 zombies.onPlayerHit = (z) => {
   if (state !== 'playing') return;
@@ -440,6 +466,45 @@ function handlePresses() {
 onAnyKey(() => sound.init());
 window.addEventListener('pointerdown', () => { sound.init(); window.focus(); });
 
+// ---------------------------------------------------------------- mouse look
+// Pointer lock when allowed; if the page is sandboxed without it, mouse movement over the window still turns.
+let mouseFire = false, locked = false, lockFailed = false, everLocked = false;
+function lookOpts() { return { look: settings.look, mouseSens: settings.mouseSens, invertY: settings.invertY }; }
+function wantMouse() { return settings.look === 'mouse' && state === 'playing'; }
+function grabMouse() {
+  if (settings.look !== 'mouse' || locked) return;
+  const c = $('gl');
+  try {
+    const p = c.requestPointerLock && c.requestPointerLock();
+    if (p && p.catch) p.catch(() => {});
+  } catch (e) { lockFailed = !everLocked; }
+}
+function releaseMouse() { if (document.pointerLockElement) document.exitPointerLock(); mouseFire = false; }
+document.addEventListener('pointerlockchange', () => {
+  locked = document.pointerLockElement === $('gl');
+  if (locked) { everLocked = true; lockFailed = false; }
+  if (!locked) mouseFire = false;
+  if (!locked && state === 'playing' && settings.look === 'mouse' && !lockFailed) pause();
+});
+document.addEventListener('pointerlockerror', () => {
+  // a sandboxed page can never lock: fall back to plain mouse movement. Otherwise (e.g. right after Esc) a click retries.
+  if (!everLocked) { lockFailed = true; ui.notice('Mouse capture is blocked here: keep the pointer inside the window', 3); }
+  else if (state === 'playing') ui.notice('Click to capture the mouse', 2);
+});
+window.addEventListener('mousemove', (e) => {
+  if (!wantMouse()) return;
+  if (!locked && !lockFailed) return;
+  player.mouseDX += e.movementX || 0;
+  player.mouseDY += e.movementY || 0;
+});
+window.addEventListener('mousedown', (e) => {
+  if (settings.look !== 'mouse' || state !== 'playing') return;
+  if (!locked && !lockFailed) { grabMouse(); return; }
+  if (e.button === 0) mouseFire = true;
+});
+window.addEventListener('mouseup', (e) => { if (e.button === 0) mouseFire = false; });
+window.addEventListener('contextmenu', (e) => { if (state === 'playing') e.preventDefault(); });
+
 // ---------------------------------------------------------------- frame
 let last = performance.now();
 let t = 0;
@@ -477,7 +542,10 @@ function updateRTLights() {
 function frame() {
   requestAnimationFrame(frame);
   const now = performance.now();
-  const dt = Math.min(0.05, (now - last) / 1000);
+  const rdt = Math.min(0.1, (now - last) / 1000);
+  // hitstop: a few frames of near-freeze on kills sell the impact
+  hitstop = Math.max(0, hitstop - rdt);
+  const dt = hitstop > 0 ? rdt * 0.06 : rdt;
   last = now;
   t += dt;
   if (state === 'boot') return;
@@ -490,17 +558,20 @@ function frame() {
     camera.lookAt(mc.target);
     player.flash.intensity = 0;
   } else if (live) {
-    player.update(dt, keys, world, settings.sens, true);
+    player.update(dt, keys, world, settings.sens, true, lookOpts());
     const ev = player.events;
     if (ev.jumped) sound.jump();
     if (ev.double) { sound.doubleJump(); fx.burst(_p.copy(player.pos).setY(player.pos.y + 0.1), 14, [0.6, 0.9, 3], { speed: 3, up: 0.2, life: 0.35, size: 0.035, gravity: 0 }); }
     if (ev.wallJump) { sound.wallJump(); fx.burst(_p.copy(player.pos).setY(player.pos.y + 1), 10, [2.4, 2.8, 0.3], { speed: 3, life: 0.3, size: 0.03, gravity: -6 }); }
     if (ev.slide) sound.slide();
+    if (ev.dash) { sound.dash(); fx.burst(_p.copy(player.pos).setY(player.pos.y + 1), 18, [0.7, 0.9, 3.5], { speed: 5, life: 0.25, size: 0.03, gravity: 0 }); }
+    if (ev.mantle) sound.mantle();
+    if (ev.landed > 9) { player.shake = Math.min(1, player.shake + 0.15); fx.burst(_p.copy(player.pos).setY(player.pos.y + 0.05), 12, [0.5, 0.5, 0.5], { speed: 3, up: 0.3, life: 0.4, size: 0.03, gravity: -4 }); }
     if (ev.step) sound.step(ev.step === 2);
     if (player.events.landed > 2) sound.land(player.events.landed);
     shotCtx.world = world;
     shotCtx.aimAssist = settings.aimAssist;
-    arsenal.update(dt, keys.has('Space'), shotCtx);
+    arsenal.update(dt, keys.has('Space') || (settings.look === 'mouse' && mouseFire), shotCtx);
     G.flowT -= dt;
     if (G.flowT <= 0) { G.flowT = 0.25; world.updateFlow(player.pos.x, player.pos.z); }
     zombies.update(dt, t, player, world, pipe.rtEnabled ? pipe : null);
@@ -524,7 +595,7 @@ function frame() {
     camera.rotation.x = player.pitch * (1 - k) + k * 0.25;
     zombies.update(dt, t, { pos: player.pos, alive: false }, world, pipe.rtEnabled ? pipe : null);
   } else if (state === 'shop') {
-    player.update(dt, new Set(), world, settings.sens, false);
+    player.update(dt, new Set(), world, settings.sens, false, lookOpts());
     arsenal.update(dt, false, shotCtx);
   }
   if (pipe.rtEnabled && !live && state !== 'over') { pipe.beginSpheres(); pipe.endSpheres(); }
@@ -544,7 +615,13 @@ function frame() {
   const fu = pipe.finalMat.uniforms;
   fu.uDamage.value = dmgFlash;
   fu.uLowHealth.value = (live || state === 'paused') && player.hp / player.maxHp < 0.3 ? 1 : 0;
-  fu.uGlitch.value = state === 'over' ? Math.min(1, deathT) * 0.6 : lightning * 0.15;
+  fu.uGlitch.value = state === 'over' ? Math.min(1, deathT) * 0.6 : lightning * 0.15 + kick * 0.25;
+  const spd = live ? player.speed : 0;
+  fu.uSpeed.value += (Math.max(0, Math.min(1, (spd - 11) / 9)) - fu.uSpeed.value) * Math.min(1, rdt * 8);
+  kick = Math.max(0, kick - rdt * 4);
+  fu.uKick.value = kick;
+  fu.uKickCol.value.copy(kickCol);
+  sound.setWind(live ? spd : 0);
 
   pipe.render(scene, camera, dt, t);
 
@@ -560,6 +637,7 @@ function frame() {
       owned: arsenal.owned, current: arsenal.current,
       spread: st.spread + st.moveSpread * player.moveAmount + arsenal.kick * 0.05,
     });
+    ui.movement(player.dashCharges, player.dashCharges < 2 ? player.dashRefill / 1.1 : 0, settings.speedo ? player.speed : -1, player.airJumps, player.wallRun);
     if (live) {
       const bearings = [];
       for (const z of zombies.list) {

@@ -731,3 +731,19 @@ export function bulletHoleTex() {
     g.fillStyle = '#000'; g.beginPath(); g.arc(cx, cy, 3, 0, Math.PI * 2); g.fill();
   }, { wrap: false });
 }
+
+// Ichor splat for the floor (white, tinted by material colour)
+export function splatTex() {
+  return canvasTex(256, 256, (g, w, h) => {
+    g.clearRect(0, 0, w, h);
+    g.fillStyle = '#fff';
+    const blob = (x, y, r) => { g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill(); };
+    blob(w / 2, h / 2, w * 0.2);
+    for (let i = 0; i < 26; i++) {
+      const a = rnd() * Math.PI * 2, d = rr(0.08, 0.42) * w, r = rr(3, 18) * (1 - d / (w * 0.5));
+      blob(w / 2 + Math.cos(a) * d, h / 2 + Math.sin(a) * d, Math.max(2, r));
+    }
+    // pixel specks to match the art style
+    for (let i = 0; i < 40; i++) { const a = rnd() * Math.PI * 2, d = rr(0.2, 0.48) * w; g.fillRect(w / 2 + Math.cos(a) * d, h / 2 + Math.sin(a) * d, 4, 4); }
+  }, { wrap: false });
+}

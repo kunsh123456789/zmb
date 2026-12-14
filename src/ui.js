@@ -116,6 +116,21 @@ export class UI {
     $('cross').style.setProperty('--g', `${Math.round(6 + s.spread * 500)}px`);
   }
 
+  movement(charges, refill, speed, airJumps, wallRun) {
+    const key = `${charges}|${Math.round(refill * 10)}|${speed < 0 ? -1 : Math.round(speed * 2)}|${wallRun}`;
+    if (this.cache.mv === key) return;
+    this.cache.mv = key;
+    for (let i = 0; i < 2; i++) {
+      const el = $('h-d' + i);
+      el.classList.toggle('on', i < charges);
+      el.firstChild.style.width = i === charges ? `${Math.round(refill * 100)}%` : '0';
+    }
+    const b = $('h-speed');
+    b.textContent = speed < 0.8 ? "" : `${speed.toFixed(1)} m/s`;
+    b.classList.toggle('fast', speed > 12);
+    $('h-mv').classList.toggle('wr', !!wallRun);
+  }
+
   compass(heading, zombieBearings) {
     const W = $('compass').clientWidth;
     const ppd = W / 180;

@@ -59,8 +59,8 @@ export function buildPlant(renderer) {
       m4.makeTranslation(x + (c - (cols - 1) / 2) * 0.6, 0.18 + 0.45 + l * 0.92, z + (r - (rows - 1) / 2) * 0.3);
       packs.setMatrixAt(n++, m4);
     }
-    B.colliders.push({ minX: x - cols * 0.3 - 0.1, maxX: x + cols * 0.3 + 0.1, minZ: z - rows * 0.15 - 0.1, maxZ: z + rows * 0.15 + 0.1 });
     const top = 0.18 + layers * 0.92;
+    B.colliders.push({ minX: x - cols * 0.3 - 0.1, maxX: x + cols * 0.3 + 0.1, minZ: z - rows * 0.15 - 0.1, maxZ: z + rows * 0.15 + 0.1, minY: 0, maxY: top });
     B.solids.push({ min: new THREE.Vector3(x - cols * 0.3, 0, z - rows * 0.15), max: new THREE.Vector3(x + cols * 0.3, top, z + rows * 0.15) });
     B.proxies.push({ min: [x - cols * 0.3, 0, z - rows * 0.15], max: [x + cols * 0.3, top, z + rows * 0.15], color: new THREE.Color('#ff2a7a'), emissive: 0, refl: 0 });
   };
