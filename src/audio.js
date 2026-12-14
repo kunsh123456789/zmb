@@ -136,6 +136,13 @@ export class Sound {
     }
   }
 
+  casing(delay = 0.4) {
+    if (!this.ctx) return;
+    const f = 3600 + Math.random() * 1400;
+    this.voice({ src: 'osc', wave: 'triangle', f0: f, f1: f * 0.92, dur: 0.05, gain: 0.025, at: delay });
+    this.voice({ src: 'osc', wave: 'triangle', f0: f * 1.1, f1: f, dur: 0.04, gain: 0.015, at: delay + 0.09 });
+  }
+
   empty() { this.voice({ src: 'osc', wave: 'square', f0: 1800, f1: 1200, dur: 0.03, gain: 0.08 }); }
 
   reload(dur) {

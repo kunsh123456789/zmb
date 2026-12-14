@@ -1,7 +1,7 @@
 // First-person weapons: procedural viewmodels, firing, reloading, recoil and aim assist.
 import * as THREE from 'three';
 import { WEAPONS } from './config.js';
-import { weaponTex } from './textures.js';
+import { weaponTex, muzzleFrontTex, muzzleSideTex } from './textures.js';
 
 // Squash the viewmodel's depth into the front 5% of the depth buffer so it never clips into walls.
 function vmPatch(mat) {
@@ -96,12 +96,52 @@ function buildViewmodel(id) {
   muzzle.position.set(0, 0.015, muzzleZ);
   g.add(muzzle);
   g.userData.muzzle = muzzle;
+  // shell ejection port (right side of the receiver)
+  const eject = new THREE.Object3D();
+  eject.position.set(0.035, 0.03, muzzleZ * 0.3);
+  g.add(eject);
+  g.userData.eject = eject;
+  // muzzle flash: a front star + two crossed side flames, attached to the barrel and drawn with the gun
+  g.userData.flash = buildFlash(id);
+  muzzle.add(g.userData.flash);
   g.userData.glow = glow;
   g.userData.baseGlow = glowCol.clone();
   return g;
 }
 
+const FLASH = {
+  rifle: { size: 0.14, len: 0.22, col: [2.0, 1.6, 1.0] },
+  smg: { size: 0.1, len: 0.15, col: [1.2, 1.9, 2.2] },
+  shotgun: { size: 0.21, len: 0.3, col: [2.3, 1.6, 0.9] },
+  rail: { size: 0.16, len: 0.12, col: [1.0, 1.2, 3.0] },
+};
+let _frontTex = null, _sideTex = null;
+function buildFlash(id) {
+  const f = FLASH[id];
+  if (!_frontTex) { _frontTex = [muzzleFrontTex(5), muzzleFrontTex(4), muzzleFrontTex(6)]; _sideTex = muzzleSideTex(); }
+  const mk = (map) => vmPatch(new THREE.MeshBasicMaterial({ map, color: new THREE.Color(...f.col), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false }));
+  const grp = new THREE.Group();
+  const front = new THREE.Mesh(new THREE.PlaneGeometry(f.size, f.size), mk(_frontTex[0]));
+  front.position.z = -0.005;
+  grp.add(front);
+  const sideGeo = new THREE.PlaneGeometry(f.len, f.size * 0.7);
+  sideGeo.translate(f.len / 2, 0, 0);
+  for (let i = 0; i < 2; i++) {
+    const side = new THREE.Mesh(sideGeo, mk(_sideTex));
+    side.rotation.y = Math.PI / 2; // +x of the plane points down the barrel (-z)
+    const roll = new THREE.Group();
+    roll.rotation.z = i * Math.PI / 2; // two crossed planes around the barrel axis
+    roll.add(side);
+    grp.add(roll);
+  }
+  grp.traverse((c) => { c.renderOrder = 10; c.frustumCulled = false; });
+  grp.visible = false;
+  grp.userData.front = front;
+  return grp;
+}
+
 const _dir = new THREE.Vector3(), _ro = new THREE.Vector3(), _m = new THREE.Vector3(), _q = new THREE.Quaternion();
+const _e = new THREE.Vector3(), _r = new THREE.Vector3(), _u = new THREE.Vector3(), _v = new THREE.Vector3();
 
 export class Arsenal {
   constructor(camera, fx, sound) {
@@ -119,7 +159,7 @@ export class Arsenal {
       this.root.add(m);
       this.models[w.id] = m;
     }
-    this.muzzleLight = new THREE.PointLight(0xffc67a, 0, 14, 2);
+    this.muzzleLight = new THREE.PointLight(0xffc67a, 0, 7, 2);
     this.muzzleLight.position.set(0.2, -0.05, -0.9);
     camera.add(this.muzzleLight);
     this.reset();
@@ -134,6 +174,8 @@ export class Arsenal {
     this.switchT = 0;
     this.kick = 0;
     this.lightT = 0;
+    this.flashFrames = 0;
+    this.shotN = 0;
     this.bobT = 0;
     this.levels = { dmg: 0, rof: 0, mag: 0, reload: 0 };
     for (const w of WEAPONS) this.ammo[w.id] = this.stats(w.id).mag;
@@ -229,8 +271,11 @@ export class Arsenal {
     gl.color.copy(m.userData.baseGlow).multiplyScalar(1 + this.kick * 4);
     if (this.lightT > 0) {
       this.lightT -= dt;
-      this.muzzleLight.intensity = this.lightT > 0 ? 60 * (this.lightT / 0.06) : 0;
+      this.muzzleLight.intensity = this.lightT > 0 ? 8 * (this.lightT / 0.05) : 0;
     }
+    // muzzle flash shows for exactly two rendered frames per shot
+    const fl = m.userData.flash;
+    if (this.flashFrames > 0) { this.flashFrames--; fl.visible = true; } else fl.visible = false;
   }
 
   fire(st, ctx) {
@@ -241,8 +286,29 @@ export class Arsenal {
     const muzzle = this.models[this.current].userData.muzzle;
     muzzle.getWorldPosition(_m);
     this.sound.shot(st.sound);
-    this.fx.muzzle(_m, st.id === 'shotgun' ? 1.6 : st.id === 'rail' ? 1.3 : 1);
-    this.lightT = 0.06;
+    this.shotN++;
+    // flash: random roll, size and star shape every shot
+    const model = this.models[this.current];
+    const fl = model.userData.flash;
+    fl.rotation.z = Math.random() * Math.PI * 2;
+    fl.scale.setScalar(0.8 + Math.random() * 0.45);
+    fl.userData.front.material.map = _frontTex[this.shotN % 3];
+    this.flashFrames = 2;
+    this.lightT = 0.05;
+    // muzzle smoke wisp + ejected casing
+    cam.getWorldDirection(_dir);
+    _r.set(1, 0, 0).applyQuaternion(cam.getWorldQuaternion(_q));
+    _u.set(0, 1, 0).applyQuaternion(_q);
+    if (st.id !== 'rail' && (st.id !== 'smg' || this.shotN % 2 === 0)) {
+      this.fx.smoke(_v.copy(_m).addScaledVector(_dir, 0.12), { size: [0.05, st.id === 'shotgun' ? 0.45 : 0.28], life: 0.9, alpha: st.id === 'shotgun' ? 0.22 : 0.12, rise: 0.35, drift: _dir.clone().multiplyScalar(0.6) });
+    }
+    if (st.id !== 'rail') {
+      model.userData.eject.getWorldPosition(_e);
+      const vel = _r.clone().multiplyScalar(2.2 + Math.random()).addScaledVector(_u, 2 + Math.random()).addScaledVector(_dir, -0.6 + Math.random() * 0.4);
+      const col = st.id === 'shotgun' ? [0.55, 0.06, 0.04, 1] : [0.85, 0.6, 0.18, 1];
+      this.fx.casing(_e, vel, col, st.id === 'shotgun' ? 0.035 : 0.022);
+      this.sound.casing(0.35 + Math.random() * 0.2);
+    }
     this.muzzleLight.color.setRGB(...(st.id === 'rail' ? [0.4, 0.45, 1] : st.id === 'smg' ? [0.5, 0.9, 1] : [1, 0.78, 0.48]));
     this.kick = Math.min(0.35, this.kick + st.kick);
     ctx.player.addRecoil(st.recoil);
@@ -284,11 +350,18 @@ export class Arsenal {
       const end = _ro.clone().addScaledVector(d, endT);
       if (wh && (st.pierce || !hits.length)) {
         const n = wh.normal;
-        this.fx.burst(end, 6, [3, 2.6, 1.6], { speed: 4, life: 0.25, size: 0.03, dir: n, gravity: -12 });
-        this.fx.chunks(end, 3, [[0.2, 0.2, 0.2], [0.5, 0.5, 0.45]], { speed: 2.5, dir: n, size: 0.03, life: 0.8 });
+        const few = st.pellets > 1;
+        this.fx.burst(end, few ? 2 : 5, [2.2, 1.8, 1.1], { speed: 5, life: 0.16, size: 0.018, dir: n, gravity: -14 });
+        this.fx.chunks(end, few ? 1 : 3, [[0.18, 0.18, 0.18, 1], [0.42, 0.42, 0.38, 1]], { speed: 2.5, dir: n, size: 0.025, life: 0.8 });
+        if (i < 3) this.fx.smoke(_v.copy(end).addScaledVector(n, 0.06), { size: [0.08, 0.5], life: 0.7, alpha: 0.28, color: 0x8a8a86, rise: 0.15, drift: n.clone().multiplyScalar(0.5) });
+        this.fx.hole(end, n, st.id === 'rail' ? 0.16 : few ? 0.06 : 0.09);
         if (i === 0) this.sound.impact(end);
       }
-      if (i < 4 || Math.random() < 0.4) this.fx.tracer(_m, end, st.tracer, st.id === 'rail' ? 0.06 : 0.018, st.id === 'rail' ? 0.35 : 0.05);
+      if (st.id === 'rail') this.fx.tracer(_m, end, st.tracer, 0.03, 0.3);
+      else if (i < 4 && (st.id !== 'smg' || this.shotN % 2 === 0)) {
+        const c = st.tracer;
+        this.fx.streak(_m, end, [c[0] * 0.7, c[1] * 0.7, c[2] * 0.7], { speed: 300 + Math.random() * 60, len: st.id === 'shotgun' ? 1.2 : 2.2, width: 0.011 });
+      }
       if (st.id === 'rail') {
         // ionized trail
         const steps = Math.min(60, Math.floor(endT * 2));

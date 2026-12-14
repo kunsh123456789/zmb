@@ -1,6 +1,6 @@
 // Particles (square "pixel" debris), tracers, muzzle flash, rain and spawn beams.
 import * as THREE from 'three';
-import { flashTex } from './textures.js';
+import { smokeTex, bulletHoleTex } from './textures.js';
 
 const MAXP = 3000;
 
@@ -51,12 +51,22 @@ export class Effects {
     this.tracerGeo = new THREE.BoxGeometry(1, 1, 1);
     this.tracerGeo.translate(0, 0, 0.5);
 
-    // ---------- muzzle flash ----------
-    this.flashMat = new THREE.SpriteMaterial({ map: flashTex(), color: new THREE.Color(4, 3.2, 1.6), blending: THREE.AdditiveBlending, depthWrite: false, depthTest: false, transparent: true });
-    this.flash = new THREE.Sprite(this.flashMat);
-    this.flash.visible = false;
-    this.flash.renderOrder = 999;
-    this.flashT = 0;
+    // ---------- smoke puffs (muzzle wisps, impact dust) ----------
+    this.smokeMap = smokeTex();
+    this.smokes = [];
+    for (let i = 0; i < 64; i++) {
+      const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.smokeMap, transparent: true, depthWrite: false, opacity: 0 }));
+      sp.visible = false;
+      scene.add(sp);
+      this.smokes.push({ sp, life: 0, max: 1, v: new THREE.Vector3(), s0: 0.1, s1: 0.4, a: 0.2 });
+    }
+    this.smokeIdx = 0;
+
+    // ---------- bullet holes ----------
+    this.holeMat = new THREE.MeshBasicMaterial({ map: bulletHoleTex(), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 });
+    this.holeGeo = new THREE.PlaneGeometry(1, 1);
+    this.holes = [];
+    this.holeIdx = 0;
 
     // ---------- beams (spawn columns) ----------
     this.beams = [];
@@ -105,12 +115,46 @@ export class Effects {
     this.tracers.push({ m, life, max: life, w: width });
   }
 
-  muzzle(pos, scale = 1) {
-    this.flash.position.copy(pos);
-    this.flash.scale.setScalar(0.35 * scale * (0.8 + Math.random() * 0.4));
-    this.flashMat.rotation = Math.random() * Math.PI * 2;
-    this.flash.visible = true;
-    this.flashT = 0.045;
+  // A short bright streak that travels from -> to (a bullet you can actually follow)
+  streak(from, to, color, { speed = 320, len = 2.2, width = 0.012 } = {}) {
+    const dist = from.distanceTo(to);
+    if (dist < 0.5) return;
+    const mat = new THREE.MeshBasicMaterial({ color: new THREE.Color(...color), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false });
+    const m = new THREE.Mesh(this.tracerGeo, mat);
+    m.position.copy(from);
+    m.lookAt(to);
+    m.scale.set(width, width, 0.001);
+    this.scene.add(m);
+    this.tracers.push({ m, streak: true, from: from.clone(), dir: to.clone().sub(from).normalize(), dist, head: 0, speed, len, w: width });
+  }
+
+  smoke(pos, { size = [0.1, 0.4], life = 0.8, alpha = 0.2, color = 0x9a9ca4, rise = 0.5, drift = null } = {}) {
+    const s = this.smokes[this.smokeIdx++ % this.smokes.length];
+    s.sp.position.copy(pos);
+    s.sp.material.color.set(color);
+    s.sp.material.rotation = Math.random() * Math.PI * 2;
+    s.sp.visible = true;
+    s.life = s.max = life * (0.8 + Math.random() * 0.4);
+    s.s0 = size[0]; s.s1 = size[1]; s.a = alpha;
+    s.v.set((Math.random() - 0.5) * 0.3, rise, (Math.random() - 0.5) * 0.3);
+    if (drift) s.v.add(drift);
+  }
+
+  hole(pos, normal, size = 0.09) {
+    let m;
+    if (this.holes.length < 120) { m = new THREE.Mesh(this.holeGeo, this.holeMat); m.renderOrder = 1; this.scene.add(m); this.holes.push(m); }
+    else m = this.holes[this.holeIdx++ % this.holes.length];
+    m.position.copy(pos).addScaledVector(normal, 0.004);
+    m.lookAt(pos.x + normal.x, pos.y + normal.y, pos.z + normal.z);
+    m.rotateZ(Math.random() * Math.PI * 2);
+    m.scale.setScalar(size * (0.8 + Math.random() * 0.4));
+    m.visible = true;
+  }
+
+  // a single debris pixel with a given velocity (shell casings)
+  casing(pos, vel, color, size = 0.022) {
+    if (this.debris.length >= MAXP) this.debris.shift();
+    this.debris.push({ p: pos.clone(), v: vel.clone(), life: 1.4, max: 1.4, c: color, s: size });
   }
 
   beam(pos, color = [0.6, 0.7, 6]) {
@@ -230,6 +274,15 @@ export class Effects {
 
     for (let i = this.tracers.length - 1; i >= 0; i--) {
       const tr = this.tracers[i];
+      if (tr.streak) {
+        tr.head += tr.speed * dt;
+        const tail = Math.max(0, tr.head - tr.len);
+        if (tail >= tr.dist) { this.scene.remove(tr.m); tr.m.material.dispose(); this.tracers.splice(i, 1); continue; }
+        const head = Math.min(tr.head, tr.dist);
+        tr.m.position.copy(tr.from).addScaledVector(tr.dir, tail);
+        tr.m.scale.z = Math.max(0.001, head - tail);
+        continue;
+      }
       tr.life -= dt;
       if (tr.life <= 0) { this.scene.remove(tr.m); tr.m.material.dispose(); this.tracers.splice(i, 1); continue; }
       tr.m.material.opacity = tr.life / tr.max;
@@ -245,7 +298,17 @@ export class Effects {
       b.m.scale.set(0.3 + (1 - k) * 1.5, 12 * k + 0.5, 0.3 + (1 - k) * 1.5);
     }
 
-    if (this.flashT > 0) { this.flashT -= dt; if (this.flashT <= 0) this.flash.visible = false; }
+    for (const s of this.smokes) {
+      if (!s.sp.visible) continue;
+      s.life -= dt;
+      if (s.life <= 0) { s.sp.visible = false; continue; }
+      const k = 1 - s.life / s.max;
+      s.sp.position.addScaledVector(s.v, dt);
+      s.v.multiplyScalar(1 - dt * 1.2);
+      s.sp.scale.setScalar(s.s0 + (s.s1 - s.s0) * Math.sqrt(k));
+      s.sp.material.opacity = s.a * Math.min(1, k * 8) * (1 - k);
+      s.sp.material.rotation += dt * 0.3;
+    }
 
     if (this.rain) {
       const u = this.rain.material.uniforms;
@@ -263,5 +326,8 @@ export class Effects {
     for (const tr of this.tracers) { this.scene.remove(tr.m); tr.m.material.dispose(); }
     for (const b of this.beams) { this.scene.remove(b.m); b.m.material.dispose(); }
     this.tracers.length = 0; this.beams.length = 0;
+    for (const s of this.smokes) s.sp.visible = false;
+    for (const h of this.holes) this.scene.remove(h);
+    this.holes.length = 0;
   }
 }

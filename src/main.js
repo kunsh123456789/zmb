@@ -15,7 +15,7 @@ import { ZombieManager } from './zombies.js';
 import { Sound } from './audio.js';
 import { UI, ListNav } from './ui.js';
 import { keys, takePresses, onAnyKey } from './input.js';
-import { MAPS, UPGRADES, DEFAULT_SETTINGS, waveRoster, upgradeCost } from './config.js';
+import { MAPS, UPGRADES, WEAPONS, DEFAULT_SETTINGS, waveRoster, upgradeCost } from './config.js';
 
 const $ = (id) => document.getElementById(id);
 const store = {
@@ -36,7 +36,6 @@ const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(74, window.innerWidth / window.innerHeight, 0.05, 400);
 scene.add(camera);
 const fx = new Effects(scene);
-scene.add(fx.flash);
 const player = new Player(camera, scene);
 const arsenal = new Arsenal(camera, fx, sound);
 const zombies = new ZombieManager(scene, fx, sound);
@@ -335,7 +334,11 @@ function shopBuy(id) {
   G.credits -= cost;
   G.levels[id] = lvl + 1;
   const L = G.levels[id];
-  if (u.kind === 'weapon') arsenal.unlock(u.weapon);
+  if (u.kind === 'weapon') {
+    arsenal.unlock(u.weapon);
+    const slot = WEAPONS.filter((w) => arsenal.owned[w.id]).findIndex((w) => w.id === u.weapon) + 1;
+    ui.notice(`${u.name} equipped. Press ${slot} or Q/E to switch`);
+  }
   else if (['dmg', 'rof', 'mag', 'reload'].includes(id)) { arsenal.levels[id] = L; if (id === 'mag') arsenal.refill(); }
   else if (id === 'hp') { player.maxHp += 25; player.hp += 25; }
   else if (id === 'armor') player.armor = 0.1 * L;
@@ -410,10 +413,11 @@ function handlePresses() {
       else if (code === 'KeyF') player.flashOn = !player.flashOn;
       else if (code === 'KeyQ') arsenal.cycle(-1);
       else if (code === 'KeyE') arsenal.cycle(1);
-      else if (code.startsWith('Digit')) {
-        const ids = ['rifle', 'shotgun', 'smg', 'rail'];
-        const id = ids[+code.slice(5) - 1];
-        if (id) { if (arsenal.owned[id]) arsenal.select(id); else ui.notice('Locked. Buy it between waves'); }
+      else if (/^(Digit|Numpad)[1-4]$/.test(code)) {
+        // number keys pick from the weapons you own, in order (1 = first owned, 2 = second...)
+        const ids = WEAPONS.filter((w) => arsenal.owned[w.id]).map((w) => w.id);
+        const id = ids[+code.slice(-1) - 1];
+        if (id) arsenal.select(id); else ui.notice('Empty slot. Buy weapons between waves');
       }
     } else if (state === 'paused') {
       if (code === 'ArrowUp' || code === 'KeyW') { pauseNav.move(-1); sound.blip(); }
@@ -455,8 +459,8 @@ function updateRTLights() {
   }
   if (arsenal.muzzleLight.intensity > 0 && state === 'playing') {
     arsenal.muzzleLight.getWorldPosition(_p);
-    u.uLightPos.value[n].set(_p.x, _p.y, _p.z, 14);
-    const k = arsenal.muzzleLight.intensity / Math.PI;
+    u.uLightPos.value[n].set(_p.x, _p.y, _p.z, 7);
+    const k = arsenal.muzzleLight.intensity * 0.6 / Math.PI;
     const c = arsenal.muzzleLight.color;
     u.uLightCol.value[n].set(c.r * k, c.g * k, c.b * k, 0);
     n++;

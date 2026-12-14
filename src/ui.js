@@ -108,7 +108,10 @@ export class UI {
     const slotKey = WEAPONS.map((w) => (s.owned[w.id] ? 1 : 0) + (w.id === s.current ? 2 : 0)).join('');
     if (this.cache.slots !== slotKey) {
       this.cache.slots = slotKey;
-      $('h-slots').innerHTML = WEAPONS.map((w) => `<div class="${s.owned[w.id] ? 'own' : ''} ${w.id === s.current ? 'cur' : ''}">${w.slot} ${esc(w.short)}</div>`).join('');
+      // owned weapons first, numbered by the key that selects them; locked ones after, unnumbered
+      const own = WEAPONS.filter((w) => s.owned[w.id]), locked = WEAPONS.filter((w) => !s.owned[w.id]);
+      $('h-slots').innerHTML = own.map((w, i) => `<div class="own ${w.id === s.current ? 'cur' : ''}">${i + 1} ${esc(w.short)}</div>`).join('')
+        + locked.map((w) => `<div>&#9632; ${esc(w.short)}</div>`).join('');
     }
     $('cross').style.setProperty('--g', `${Math.round(6 + s.spread * 500)}px`);
   }

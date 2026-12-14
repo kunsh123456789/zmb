@@ -660,3 +660,74 @@ export function targetDecalTex() {
     g.fillRect(w / 2 - 3, 10, 6, h - 20); g.fillRect(10, h / 2 - 3, w - 20, 6);
   }, { wrap: false });
 }
+
+// ---------- shooting effects ----------
+// Crisp, pixel-art muzzle flashes (nearest filtered so they read as hard-edged pixels).
+function pixelTex(size, draw) {
+  const t = canvasTex(size, size, draw, { wrap: false });
+  t.magFilter = THREE.NearestFilter; t.minFilter = THREE.NearestFilter; t.generateMipmaps = false;
+  return t;
+}
+
+export function muzzleFrontTex(points = 5) {
+  return pixelTex(48, (g, w, h) => {
+    g.clearRect(0, 0, w, h);
+    const cx = w / 2, cy = h / 2;
+    const star = (R, r, col, rot) => {
+      g.fillStyle = col; g.beginPath();
+      for (let i = 0; i < points * 2; i++) {
+        const a = rot + (i / (points * 2)) * Math.PI * 2;
+        const rad = i % 2 ? r : R * rr(0.75, 1);
+        g.lineTo(cx + Math.cos(a) * rad, cy + Math.sin(a) * rad);
+      }
+      g.closePath(); g.fill();
+    };
+    const rot = rnd() * 6;
+    star(w * 0.48, w * 0.12, 'rgba(255,170,60,0.55)', rot + 0.3);
+    star(w * 0.36, w * 0.1, 'rgba(255,225,150,0.9)', rot);
+    g.fillStyle = '#ffffff'; g.beginPath(); g.arc(cx, cy, w * 0.11, 0, Math.PI * 2); g.fill();
+  });
+}
+
+export function muzzleSideTex() {
+  // flame along +x: base at the left edge (muzzle), spikes forward
+  return pixelTex(64, (g, w, h) => {
+    g.clearRect(0, 0, w, h);
+    const cy = h / 2;
+    const spike = (len, half, col) => { g.fillStyle = col; g.beginPath(); g.moveTo(0, cy - half); g.lineTo(len, cy); g.lineTo(0, cy + half); g.closePath(); g.fill(); };
+    spike(w * 0.98, h * 0.2, 'rgba(255,170,60,0.5)');
+    spike(w * 0.7, h * 0.13, 'rgba(255,225,150,0.9)');
+    spike(w * 0.35, h * 0.07, '#ffffff');
+    g.fillStyle = 'rgba(255,200,110,0.8)';
+    for (const s of [-1, 1]) { g.beginPath(); g.moveTo(w * 0.18, cy); g.lineTo(w * 0.42, cy + s * h * 0.42); g.lineTo(w * 0.26, cy); g.fill(); }
+  });
+}
+
+export function smokeTex() {
+  return canvasTex(128, 128, (g, w, h) => {
+    g.clearRect(0, 0, w, h);
+    for (let i = 0; i < 14; i++) {
+      const x = w / 2 + rr(-18, 18), y = h / 2 + rr(-18, 18), r = rr(18, 40);
+      const grd = g.createRadialGradient(x, y, 0, x, y, r);
+      grd.addColorStop(0, 'rgba(255,255,255,0.22)'); grd.addColorStop(1, 'rgba(255,255,255,0)');
+      g.fillStyle = grd; g.fillRect(0, 0, w, h);
+    }
+  }, { wrap: false });
+}
+
+export function bulletHoleTex() {
+  return canvasTex(64, 64, (g, w, h) => {
+    g.clearRect(0, 0, w, h);
+    const cx = w / 2, cy = h / 2;
+    const grd = g.createRadialGradient(cx, cy, 2, cx, cy, w * 0.48);
+    grd.addColorStop(0, 'rgba(0,0,0,0.6)'); grd.addColorStop(1, 'rgba(0,0,0,0)');
+    g.fillStyle = grd; g.fillRect(0, 0, w, h);
+    g.strokeStyle = 'rgba(10,10,10,0.8)'; g.lineWidth = 1.5;
+    for (let i = 0; i < 7; i++) {
+      const a = rnd() * Math.PI * 2, l = rr(8, 22);
+      g.beginPath(); g.moveTo(cx, cy); g.lineTo(cx + Math.cos(a) * l, cy + Math.sin(a) * l); g.stroke();
+    }
+    g.fillStyle = '#050505'; g.beginPath(); g.arc(cx, cy, 5, 0, Math.PI * 2); g.fill();
+    g.fillStyle = '#000'; g.beginPath(); g.arc(cx, cy, 3, 0, Math.PI * 2); g.fill();
+  }, { wrap: false });
+}

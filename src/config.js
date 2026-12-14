@@ -81,9 +81,9 @@ export function waveRoster(w) {
 }
 
 export const UPGRADES = [
-  { id: 'w_shotgun', name: 'BRK-12 SCATTER', desc: 'Unlock: 10-pellet close-range shotgun [2]', kind: 'weapon', weapon: 'shotgun', base: 650, max: 1 },
-  { id: 'w_smg', name: 'HX PULSE SMG', desc: 'Unlock: 950 rpm pulse SMG [3]', kind: 'weapon', weapon: 'smg', base: 950, max: 1 },
-  { id: 'w_rail', name: 'LANCE-0 RAILGUN', desc: 'Unlock: piercing rail lance [4]', kind: 'weapon', weapon: 'rail', base: 2000, max: 1 },
+  { id: 'w_shotgun', name: 'BRK-12 SCATTER', desc: 'Unlock: 10-pellet close-range shotgun', kind: 'weapon', weapon: 'shotgun', base: 650, max: 1 },
+  { id: 'w_smg', name: 'HX PULSE SMG', desc: 'Unlock: 950 rpm pulse SMG', kind: 'weapon', weapon: 'smg', base: 950, max: 1 },
+  { id: 'w_rail', name: 'LANCE-0 RAILGUN', desc: 'Unlock: piercing rail lance', kind: 'weapon', weapon: 'rail', base: 2000, max: 1 },
   { id: 'dmg', name: 'HOLLOW-POINT ROUNDS', desc: '+15% damage, all weapons', base: 400, step: 250, max: 8 },
   { id: 'rof', name: 'CYCLE ACCELERATOR', desc: '+10% fire rate', base: 350, step: 250, max: 6 },
   { id: 'mag', name: 'EXTENDED MAGS', desc: '+25% magazine size', base: 300, step: 200, max: 4 },

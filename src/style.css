@@ -110,6 +110,7 @@ kbd.wide { min-width: 5em; }
 #shop-items .pips i.on { background: currentColor; }
 #shop-items .cost { font: 800 22px var(--disp); min-width: 4.2em; text-align: right; }
 #shop-items li.na { opacity: .42; }
+#shop-items li.na.sel { opacity: 1; background: #2b2b2e; color: #9a9a9e; outline: 2px solid var(--paper); outline-offset: -2px; }
 #shop-items li.deploy { background: var(--cobalt); color: #fff; margin-top: 6px; }
 #shop-items li.deploy.sel { background: var(--lime); color: var(--ink); }
 
