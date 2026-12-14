@@ -373,6 +373,16 @@ export class Arsenal {
         }
       }
     }
+    // shotgun / rail jump: firing at a surface right below you shoves you away from it
+    cam.getWorldDirection(_dir);
+    if ((st.id === 'shotgun' || st.id === 'rail') && _dir.y < -0.4 && ctx.player.knock) {
+      const g = world.raycast(_ro, _dir, 4);
+      if (g) {
+        const f = (st.id === 'rail' ? 21 : 15) * (1 - g.t / 9);
+        ctx.player.knock(-_dir.x * f, -_dir.y * f, -_dir.z * f);
+        if (ctx.onRecoilJump) ctx.onRecoilJump(st.id);
+      }
+    }
     if (anyHit) this.sound.hitmark();
     if (ctx.onShot) ctx.onShot(anyHit, killedAny, headAny);
   }

@@ -145,7 +145,7 @@ export class Effects {
     if (!this.ringGeo) this.ringGeo = new THREE.RingGeometry(0.85, 1, 48).rotateX(-Math.PI / 2);
     const mat = new THREE.MeshBasicMaterial({ color: new THREE.Color(...color), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
     const m = new THREE.Mesh(this.ringGeo, mat);
-    m.position.set(pos.x, 0.06, pos.z);
+    m.position.set(pos.x, (pos.y || 0) + 0.06, pos.z);
     this.scene.add(m);
     this.beams.push({ m, life, max: life, ring: radius });
   }

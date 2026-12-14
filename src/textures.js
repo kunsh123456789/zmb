@@ -747,3 +747,33 @@ export function splatTex() {
     for (let i = 0; i < 40; i++) { const a = rnd() * Math.PI * 2, d = rr(0.2, 0.48) * w; g.fillRect(w / 2 + Math.cos(a) * d, h / 2 + Math.sin(a) * d, 4, 4); }
   }, { wrap: false });
 }
+
+// Proving ground floor: dark concrete with a lime 1 m grid, heavier 10 m lines and coordinates.
+export function provingFloorTex() {
+  return canvasTex(1024, 1024, (g, w, h) => {
+    g.fillStyle = '#1c1e22'; g.fillRect(0, 0, w, h);
+    for (let i = 0; i < 9000; i++) { g.fillStyle = `rgba(255,255,255,${rr(0, 0.035)})`; g.fillRect(rnd() * w, rnd() * h, 2, 2); }
+    const cell = w / 10;
+    g.strokeStyle = 'rgba(200,255,0,0.16)'; g.lineWidth = 2;
+    for (let i = 0; i <= 10; i++) { g.beginPath(); g.moveTo(i * cell, 0); g.lineTo(i * cell, h); g.stroke(); g.beginPath(); g.moveTo(0, i * cell); g.lineTo(w, i * cell); g.stroke(); }
+    g.strokeStyle = 'rgba(200,255,0,0.55)'; g.lineWidth = 5;
+    g.strokeRect(2, 2, w - 4, h - 4);
+    g.fillStyle = 'rgba(200,255,0,0.5)'; g.font = `700 22px ${F_MONO}`;
+    g.fillText('PG-0x7F', 14, 34);
+    g.fillRect(w / 2 - 14, h / 2 - 2, 28, 4); g.fillRect(w / 2 - 2, h / 2 - 14, 4, 28);
+  }, { repeat: [1, 1] });
+}
+
+// Wall panel for the test field: white with black hazard bands and a big number.
+export function provingWallTex(label = 'WR-01', scheme = 'white') {
+  return canvasTex(512, 512, (g, w, h) => {
+    const bg = scheme === 'black' ? '#141416' : scheme === 'cobalt' ? '#2a2cff' : '#e8e8e2';
+    const fg = scheme === 'white' ? '#141416' : '#e8e8e2';
+    g.fillStyle = bg; g.fillRect(0, 0, w, h);
+    g.fillStyle = scheme === 'white' ? 'rgba(0,0,0,0.05)' : 'rgba(255,255,255,0.05)';
+    for (let i = 0; i < 4; i++) g.fillRect(0, i * h / 4, w, 2);
+    g.fillStyle = '#c8ff00'; g.fillRect(0, h - 40, w, 22);
+    g.fillStyle = fg; g.font = `900 120px ${F_DISPLAY}`; g.fillText(label, 24, h - 70);
+    for (let i = 0; i < 10; i++) { g.fillStyle = i % 2 ? fg : '#c8ff00'; g.fillRect(i * w / 10, 0, w / 10, 18); }
+  });
+}

@@ -10,29 +10,39 @@ Open `index.html` in a desktop browser. Chrome or Edge is recommended, and a ded
 | --- | --- |
 | W A S D | Move |
 | Arrow keys | Look / aim (hold to accelerate) |
-| Space | Shoot (hold for auto) |
+| E | Shoot (hold for auto). Left click also shoots in mouse mode |
 | R | Reload |
-| 1 2 3 4 / Q E | Switch weapon |
+| 1 2 3 4 / Q | Pick a weapon / next weapon |
 | Shift | Sprint (hold) |
-| X | Jump; press again mid-air to double jump; next to a wall to wall jump (3 before landing) |
-| C | Slide. Keeps your speed; jump out of a slide to carry momentum |
+| Space | Jump; again mid-air to double jump; next to a wall to wall jump (3 before landing). X also jumps |
+| C | Slide (keeps your speed). In the air: ground slam. Jump right after a slam lands to bounce high |
 | W (mid-air, along a wall) | Wall run |
-| V | Dash (2 charges, brief invulnerability) |
+| V | Dash (2 charges, brief invulnerability). Jump during a dash for a long dash-jump |
+| Z | Grapple (hold). Hooks walls and lime anchors, yanks husks to you, pulls you to brutes |
+| F | Flashlight |
+| G | Toggle ray tracing |
+| Esc / P | Pause |
 
 Movement is momentum based: slides, dashes and wall kicks build speed that bleeds off slowly, a
-well-timed jump on landing keeps all of it, tapping X does a short hop, waist-high ledges are
-climbed automatically and small steps are walked up. Physics runs at a fixed 120 Hz so the game
-moves at the same speed at any frame rate.
+well-timed jump on landing keeps all of it, tapping Space does a short hop, waist-high ledges are
+climbed automatically and small steps are walked up. Firing the shotgun or railgun at the ground
+right below you blasts you upward. Kills recharge your dash, and jumping over a husk dodges its swing.
+Physics runs at a fixed 120 Hz so the game moves at the same speed at any frame rate.
 
 Look with the arrow keys, or switch **Settings → Look with → Mouse / touchpad** (click to capture the
 pointer; left click also shoots). Mouse sensitivity and invert Y are in Settings too.
 
 Kills are weapon specific: shotgun blasts at close range burst husks apart, the railgun vaporises
 them down the beam, headshots pop heads, body shots tear limbs off, and the pulse SMG dissolves them
-into light. Heavy hits can rip an arm off a husk that keeps coming.
-| F | Flashlight |
-| G | Toggle ray tracing |
-| Esc / P | Pause |
+into light. Heavy hits can rip an arm off a husk that keeps coming. A ground slam bursts anything nearby.
+
+### Test field
+
+**Test field** on the main menu opens the proving ground, a movement sandbox on a platform in orbit:
+a wall-run lane, a wall-jump shaft, a pillar forest, floating stairs, a 16 m tower, launch pads, speed
+strips, grapple anchors, training dummies and a timed 12-ring course (your best time is saved). Every
+weapon is unlocked with infinite ammo and you can't die. H spawns a pack of husks, K clears them, T
+resets you and the course.
 
 Menus also use the keyboard: arrow keys to navigate, Enter or Space to confirm, Esc to go back. In the shop between waves, N deploys the next wave.
 

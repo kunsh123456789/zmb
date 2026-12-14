@@ -6,6 +6,7 @@ import { buildOutpost } from './maps/outpost.js';
 import { buildCity } from './maps/city.js';
 import { buildStation } from './maps/station.js';
 import { buildPlant } from './maps/plant.js';
+import { buildProving } from './maps/proving.js';
 import { rationTex } from './textures.js';
 import { World } from './world.js';
 import { Effects } from './effects.js';
@@ -42,7 +43,7 @@ const zombies = new ZombieManager(scene, fx, sound);
 const rain = fx.makeRain();
 fx.makeDust();
 
-const BUILDERS = { outpost: buildOutpost, city: buildCity, station: buildStation, plant: buildPlant };
+const BUILDERS = { outpost: buildOutpost, city: buildCity, station: buildStation, plant: buildPlant, proving: buildProving };
 const mapCache = {};
 let map = null, world = null;
 let mapIndex = Math.max(0, MAPS.findIndex((m) => m.id === store.get('nullwave.map', 'outpost')));
@@ -93,6 +94,8 @@ function loadMap(id) {
     lightning = 1;
   };
   sound.setAmbience(map.ambience);
+  player.pads = map.pads || null;
+  player.boosts = map.boosts || null;
   applyGraphics();
 }
 
@@ -160,7 +163,7 @@ function updatePickups(dt) {
 let state = 'boot';
 let returnTo = 'menu';
 const G = {
-  wave: 0, credits: 0, kills: 0, heads: 0, earned: 0,
+  mode: 'waves', wave: 0, credits: 0, kills: 0, heads: 0, earned: 0,
   spawnQ: [], roster: null, spawnT: 0, phase: 'combat', interT: 0, levels: {}, flowT: 0, bonus: 0, startDelay: 0,
 };
 let dmgFlash = 0;
@@ -192,6 +195,9 @@ function selectMap(i) {
 
 function toMenu() {
   state = 'menu';
+  if (map && map.id === 'proving') loadMap(MAPS[mapIndex].id);
+  G.mode = 'waves';
+  testHud(false);
   releaseMouse();
   zombies.clear();
   clearPickups();
@@ -208,6 +214,7 @@ function toMenu() {
 function menuAction(act) {
   sound.blip(true);
   if (act === 'start') startRun();
+  else if (act === 'test') startTest();
   else if (act === 'gfx') { settings.graphics = settings.graphics === 'rt' ? 'standard' : 'rt'; applyGraphics(); saveSettings(); }
   else if (act === 'settings') openSettings('menu');
   else if (act === 'controls') { returnTo = state; state = 'controls'; ui.show('controls', true); }
@@ -224,7 +231,7 @@ function pauseAction(act) {
 
 function overAction(act) {
   sound.blip(true);
-  if (act === 'retry') startRun();
+  if (act === 'retry') { if (G.mode === 'test') startTest(); else startRun(); }
   else toMenu();
 }
 
@@ -277,6 +284,9 @@ function closeOverlay() {
 
 // ---------------------------------------------------------------- run / waves
 function startRun() {
+  if (map.id !== MAPS[mapIndex].id) loadMap(MAPS[mapIndex].id);
+  G.mode = 'waves';
+  testHud(false);
   zombies.clear();
   clearPickups();
   fx.clear();
@@ -328,8 +338,10 @@ function waveCleared() {
   if (map.setAlarm) map.setAlarm(false);
 }
 
+let spaceGuard = 0; // Space is also jump: ignore it briefly when an overlay pops up mid-fight
 function openShop() {
   state = 'shop';
+  spaceGuard = performance.now() + 700;
   releaseMouse();
   arsenal.refill();
   ui.renderShop({ ...G, hp: player.hp, maxHp: player.maxHp }, G.levels, arsenal.owned);
@@ -366,6 +378,7 @@ function shopBuy(id) {
 
 function gameOver() {
   state = 'over';
+  spaceGuard = performance.now() + 700;
   releaseMouse();
   deathT = 0;
   sound.gameOver();
@@ -382,6 +395,7 @@ function pause() { state = 'paused'; releaseMouse(); ui.show('pause', true); pau
 function resume() { ui.show('pause', false); state = 'playing'; grabMouse(); }
 
 zombies.onKill = (z, head) => {
+  if (player.dashCharges < 2) player.dashRefill += 0.55; // kills feed the dash
   const r = z.def.reward + (head ? 25 : 0);
   G.credits += r; G.earned += r; G.kills++;
   if (head) G.heads++;
@@ -397,10 +411,12 @@ zombies.onImpact = ({ style, type, head, color }) => {
   kickCol.setRGB(color[0], color[1], color[2]);
   if (big) player.shake = Math.min(1, player.shake + (type === 'brute' ? 0.5 : 0.25));
   if (big) player.fovKick = Math.max(player.fovKick, 3);
+  if (style === 'burst') player.dashCharges = Math.min(2, player.dashCharges + 1);
 };
 zombies.onPlayerHit = (z) => {
   if (state !== 'playing') return;
-  player.damage(z.def.dmg * (1 + (G.wave - 1) * 0.03), z.pos);
+  player.damage(z.def.dmg * (1 + Math.max(0, G.wave - 1) * 0.03), z.pos);
+  if (G.mode === 'test') { player.hp = Math.max(1, player.hp); player.alive = true; testHurt = 0; }
   sound.hurt();
   dmgFlash = 1;
   const bearing = THREE.MathUtils.radToDeg(Math.atan2(z.pos.x - player.pos.x, -(z.pos.z - player.pos.z)));
@@ -437,8 +453,10 @@ function handlePresses() {
       if (code === 'Escape' || code === 'KeyP') pause();
       else if (code === 'KeyR') arsenal.startReload();
       else if (code === 'KeyF') player.flashOn = !player.flashOn;
-      else if (code === 'KeyQ') arsenal.cycle(-1);
-      else if (code === 'KeyE') arsenal.cycle(1);
+      else if (code === 'KeyQ') arsenal.cycle(1);
+      else if (G.mode === 'test' && code === 'KeyH') testSpawn();
+      else if (G.mode === 'test' && code === 'KeyK') { zombies.clear(); spawnDummies(); ui.notice('Field cleared'); }
+      else if (G.mode === 'test' && code === 'KeyT') testReset();
       else if (/^(Digit|Numpad)[1-4]$/.test(code)) {
         // number keys pick from the weapons you own, in order (1 = first owned, 2 = second...)
         const ids = WEAPONS.filter((w) => arsenal.owned[w.id]).map((w) => w.id);
@@ -453,18 +471,265 @@ function handlePresses() {
     } else if (state === 'shop') {
       if (code === 'ArrowUp' || code === 'KeyW') { shopNav.move(-1); sound.blip(); }
       else if (code === 'ArrowDown' || code === 'KeyS') { shopNav.move(1); sound.blip(); }
-      else if ((code === 'Enter' || code === 'Space') && !repeat) shopBuy(shopNav.current.dataset.u);
+      else if ((code === 'Enter' || (code === 'Space' && performance.now() > spaceGuard)) && !repeat) shopBuy(shopNav.current.dataset.u);
       else if (code === 'KeyN' && !repeat) shopBuy('deploy');
     } else if (state === 'over' && ui.isShown('over')) {
       if (code === 'ArrowUp' || code === 'KeyW') overNav.move(-1);
       else if (code === 'ArrowDown' || code === 'KeyS') overNav.move(1);
-      else if ((code === 'Enter' || code === 'Space') && !repeat) overAction(overNav.current.dataset.act);
+      else if ((code === 'Enter' || (code === 'Space' && performance.now() > spaceGuard)) && !repeat) overAction(overNav.current.dataset.act);
     }
   }
 }
 
 onAnyKey(() => sound.init());
 window.addEventListener('pointerdown', () => { sound.init(); window.focus(); });
+
+// ---------------------------------------------------------------- grapple
+const HOOK_RANGE = 42;
+const rope = (() => {
+  const g = new THREE.CylinderGeometry(0.016, 0.016, 1, 6, 1, true);
+  g.translate(0, 0.5, 0); g.rotateX(Math.PI / 2); // base at origin, along +z
+  const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: new THREE.Color(2.2, 3, 0.35), toneMapped: false }));
+  m.frustumCulled = false; m.visible = false; scene.add(m);
+  return m;
+})();
+const hookHead = new THREE.Mesh(new THREE.OctahedronGeometry(0.09, 0), new THREE.MeshBasicMaterial({ color: new THREE.Color(3, 4, 0.5), toneMapped: false }));
+hookHead.visible = false; scene.add(hookHead);
+let hookTarget = null, ropeT = 1, yankRope = null;
+const _e = new THREE.Vector3(), _hd = new THREE.Vector3(), _hp = new THREE.Vector3(), _rs = new THREE.Vector3(), _re = new THREE.Vector3();
+
+// What Z would grab right now: an anchor near the crosshair, then a husk, then any wall or underside.
+function findHook() {
+  camera.getWorldPosition(_e); camera.getWorldDirection(_hd);
+  let best = null, bestCos = Math.cos(THREE.MathUtils.degToRad(12));
+  for (const a of map.anchors || []) {
+    _hp.subVectors(a.p, _e);
+    const d = _hp.length();
+    if (d > 55 || d < 2) continue;
+    const c = _hp.dot(_hd) / d;
+    if (c < bestCos) continue;
+    _hp.divideScalar(d);
+    if (world.raycast(_e, _hp, d - 0.6)) continue;
+    bestCos = c; best = { kind: 'anchor', p: a.p, a };
+  }
+  if (best) return best;
+  bestCos = Math.cos(THREE.MathUtils.degToRad(6));
+  for (const z of zombies.list) {
+    if (z.dead || z.state === 'rise' || z.yank) continue;
+    _hp.subVectors(z.torsoPos, _e);
+    const d = _hp.length();
+    if (d > 35 || d < 2.5) continue;
+    const c = _hp.dot(_hd) / d;
+    if (c < bestCos) continue;
+    _hp.divideScalar(d);
+    if (world.raycast(_e, _hp, d - 0.5)) continue;
+    bestCos = c; best = { kind: 'foe', p: z.torsoPos, z };
+  }
+  if (best) return best;
+  const h = world.raycast(_e, _hd, HOOK_RANGE);
+  if (h && h.normal.y < 0.7) return { kind: 'wall', p: _e.clone().addScaledVector(_hd, h.t).addScaledVector(h.normal, 0.25) };
+  return null;
+}
+
+function fireHook() {
+  const h = hookTarget;
+  sound.hookFire();
+  ropeT = 0;
+  if (!h) { sound.hookMiss(); return; }
+  if (h.kind === 'foe' && h.z.type !== 'brute') {
+    // light husks get reeled in to point-blank range
+    const z = h.z;
+    const fx0 = -Math.sin(player.yaw), fz0 = -Math.cos(player.yaw);
+    z.yank = { t: 0, from: z.pos.clone(), to: new THREE.Vector3(player.pos.x + fx0 * 1.7, 0, player.pos.z + fz0 * 1.7) };
+    yankRope = z;
+    sound.hookHit(z.torsoPos);
+    fx.burst(z.torsoPos, 14, [2.4, 3, 0.3], { speed: 3, life: 0.3, size: 0.04, gravity: 0 });
+    return;
+  }
+  player.attachHook(h.p, h.kind === 'foe' ? h.z : null);
+  sound.hookHit(h.p);
+  fx.burst(h.p, 16, [2.4, 3, 0.3], { speed: 4, life: 0.35, size: 0.04, gravity: -4 });
+}
+
+function updateHookVisuals(dt, live) {
+  for (const a of map.anchors || []) a.m.scale.setScalar(hookTarget && hookTarget.a === a ? 1.7 : 1);
+  const mark = $('hookmark');
+  if (live && hookTarget && !player.hook) {
+    _hp.copy(hookTarget.p).project(camera);
+    if (_hp.z < 1) {
+      mark.style.transform = `translate(${((_hp.x + 1) / 2) * window.innerWidth}px, ${((1 - _hp.y) / 2) * window.innerHeight}px)`;
+      mark.className = `hookmark on ${hookTarget.kind}`;
+    } else mark.className = 'hookmark';
+  } else mark.className = 'hookmark';
+  let end = null;
+  if (live && player.hook) end = player.hook.p;
+  else if (live && yankRope && yankRope.yank && !yankRope.dead) end = yankRope.torsoPos;
+  else yankRope = null;
+  if (!end) { rope.visible = false; hookHead.visible = false; return; }
+  ropeT = Math.min(1, ropeT + dt / 0.06);
+  camera.localToWorld(_rs.set(-0.22, -0.22, -0.35));
+  _re.copy(_rs).lerp(end, ropeT);
+  rope.position.copy(_rs);
+  rope.lookAt(_re);
+  rope.scale.set(1, 1, Math.max(0.01, _rs.distanceTo(_re)));
+  hookHead.position.copy(_re);
+  hookHead.rotation.y += dt * 12;
+  rope.visible = true; hookHead.visible = true;
+}
+
+// ---------------------------------------------------------------- movement events
+function movementFx(ev) {
+  if (ev.slamStart) { sound.slamStart(); player.fovKick = Math.max(player.fovKick, 6); }
+  if (ev.slam) {
+    const h = ev.slam, r = Math.min(8, 2.6 + h * 0.45);
+    sound.slam(h);
+    player.shake = Math.min(1, player.shake + 0.3 + Math.min(0.5, h * 0.04));
+    kick = Math.min(1, kick + 0.55); kickCol.setRGB(0.8, 1, 0.25);
+    hitstop = Math.max(hitstop, 0.045);
+    _p.copy(player.pos);
+    fx.ring(_p, [2.4, 3, 0.4], r, 0.5);
+    fx.ring(_p, [1.5, 1.5, 1.5], r * 0.55, 0.3);
+    fx.burst(_p.setY(player.pos.y + 0.1), 46, [0.7, 0.7, 0.65], { speed: 7, up: 0.35, life: 0.6, size: 0.05, gravity: -8 });
+    for (let i = 0; i < 10; i++) {
+      const a = (i / 10) * Math.PI * 2;
+      fx.smoke(_hp.set(player.pos.x + Math.cos(a) * 0.8, player.pos.y + 0.2, player.pos.z + Math.sin(a) * 0.8), { size: [0.3, 1.4], life: 0.9, alpha: 0.22, rise: 0.3, drift: new THREE.Vector3(Math.cos(a) * 5, 0.4, Math.sin(a) * 5) });
+    }
+    for (const z of zombies.list) {
+      if (z.dead || z.state === 'rise') continue;
+      const dx = z.pos.x - player.pos.x, dz = z.pos.z - player.pos.z, d = Math.hypot(dx, dz);
+      if (d > r || Math.abs(player.pos.y - z.pos.y) > 2) continue;
+      const dir = new THREE.Vector3(dx / (d || 1), 0.7, dz / (d || 1)).normalize();
+      const killed = zombies.damage(z, 50 + h * 8, false, dir, z.torsoPos.clone(), { weapon: 'slam', dist: d });
+      if (!killed && z.type !== 'brute') { z.pos.x += dir.x * 1.6 * (1 - d / r); z.pos.z += dir.z * 1.6 * (1 - d / r); z.stagger = 0.3; }
+      ui.hitmarker(killed, false);
+    }
+  }
+  if (ev.slamBounce) { sound.slamBounce(); fx.burst(_p.copy(player.pos).setY(player.pos.y + 0.1), 24, [2.4, 3, 0.4], { speed: 4, up: 1.5, life: 0.4, size: 0.04, gravity: -2 }); }
+  if (ev.pad) {
+    sound.pad();
+    const pd = ev.pad;
+    fx.ring(_p.set(pd.x, 0.1, pd.z), [2.4, 3, 0.4], 3, 0.4);
+    fx.burst(_p.set(pd.x, 0.3, pd.z), 40, [2, 2.8, 0.3], { speed: 6, up: 3, life: 0.6, size: 0.05, gravity: 2 });
+  }
+  if (ev.boost) { sound.boost(); fx.burst(_p.copy(player.pos).setY(player.pos.y + 0.1), 16, [0.6, 0.7, 4], { speed: 4, up: 0.2, life: 0.3, size: 0.03, gravity: 0 }); }
+  if (ev.dashJump) { sound.jump(); sound.doubleJump(); }
+  if (ev.hookReq) fireHook();
+}
+
+// ---------------------------------------------------------------- test field
+const dummySlots = [];
+const course = { i: 0, t: 0, running: false, last: null, best: store.get('nullwave.course', null) };
+let testHurt = 0;
+
+function testHud(on) {
+  $('course').classList.toggle('on', on);
+  $('testkeys').classList.toggle('on', on);
+  $('hud').classList.toggle('test', on);
+}
+
+function spawnDummies() {
+  dummySlots.length = 0;
+  (map.dummies || []).forEach((p, i) => dummySlots.push({ p, type: i === 3 ? 'brute' : 'walker', z: null, t: 99 }));
+}
+
+function updateDummies(dt) {
+  for (const s of dummySlots) {
+    if (s.z && !s.z.dead) continue;
+    s.t += dt;
+    if (s.t > 2.2) {
+      s.z = zombies.spawn(s.type, s.p, 1, 0.0001);
+      s.z.yaw = Math.PI; s.t = 0;
+    }
+  }
+}
+
+function testSpawn() {
+  const types = ['walker', 'walker', 'runner', 'runner', 'glitch', 'walker'];
+  for (const ty of types) zombies.spawn(ty, pickSpawn(), 1, 1);
+  if (Math.random() < 0.5) zombies.spawn('brute', pickSpawn(), 1, 1);
+  ui.notice('Husks inbound');
+}
+
+function paintRings() {
+  (map.rings || []).forEach((r, k) => {
+    const m = r.material;
+    if (k === course.i) { m.color.setRGB(2.4, 3.2, 0.3); m.opacity = 1; }
+    else if (k === course.i + 1) { m.color.setRGB(0.6, 0.6, 2.6); m.opacity = 0.7; }
+    else { m.color.setRGB(0.45, 0.45, 0.45); m.opacity = 0.22; }
+    r.scale.setScalar(1);
+  });
+}
+
+function courseReset() { course.i = 0; course.t = 0; course.running = false; paintRings(); }
+
+function updateCourse(dt) {
+  const rings = map.rings;
+  if (!rings || !rings.length) return;
+  if (course.running) course.t += dt;
+  const r = rings[course.i];
+  r.scale.setScalar(1 + Math.sin(t * 7) * 0.06);
+  _p.copy(player.pos); _p.y += 1;
+  if (_p.distanceTo(r.position) < 2.2) {
+    if (course.i === 0) { course.running = true; course.t = 0; }
+    course.i++;
+    sound.ring(course.i, course.i === rings.length);
+    fx.burst(r.position, 30, [2.4, 3.2, 0.3], { speed: 5, life: 0.5, size: 0.05, gravity: 0 });
+    player.fovKick = Math.max(player.fovKick, 4);
+    if (course.i === rings.length) {
+      const time = course.t, prev = course.best, nb = prev == null || time < prev;
+      if (nb) { course.best = time; store.set('nullwave.course', time); }
+      ui.banner(`${time.toFixed(2)}s`, nb ? 'New best' : `Best ${prev.toFixed(2)}s`, true, 3);
+      course.last = time; course.i = 0; course.running = false;
+    }
+    paintRings();
+  }
+  const el = $('c-time');
+  el.textContent = course.running ? course.t.toFixed(2) : (course.last != null ? course.last.toFixed(2) : '--.--');
+  el.classList.toggle('run', course.running);
+  $('c-info').textContent = `${course.running ? `Ring ${course.i + 1} / ${rings.length}` : 'Fly through the lime ring'}${course.best != null ? `  //  best ${course.best.toFixed(2)}` : ''}`;
+}
+
+function testReset() {
+  player.reset(map.playerStart, map.playerYaw);
+  courseReset();
+  ui.notice('Reset');
+}
+
+function startTest() {
+  const go = () => {
+    loadMap('proving');
+    G.mode = 'test';
+    zombies.clear(); clearPickups(); fx.clear();
+    player.reset(map.playerStart, map.playerYaw);
+    arsenal.reset();
+    for (const w of WEAPONS) arsenal.owned[w.id] = true;
+    arsenal.root.visible = true;
+    player.flashOn = true;
+    Object.assign(G, { wave: 0, credits: 0, kills: 0, heads: 0, earned: 0, levels: {}, spawnQ: [], phase: 'test' });
+    world.updateFlow(player.pos.x, player.pos.z);
+    spawnDummies();
+    courseReset();
+    ui.only('hud');
+    testHud(true);
+    state = 'playing';
+    grabMouse();
+    ui.banner('Proving ground', 'All weapons. Infinite ammo. Go fast.', true, 3);
+  };
+  if (!mapCache.proving) {
+    ui.setBoot('Compiling proving ground…', 0.6);
+    ui.show('boot', true);
+    setTimeout(() => { go(); ui.show('boot', false); }, 30);
+  } else go();
+}
+
+function updateTest(dt) {
+  const st = arsenal.stats();
+  if (!arsenal.reloading) arsenal.ammo[arsenal.current] = st.mag;
+  testHurt += dt;
+  if (testHurt > 1.5) player.hp = Math.min(player.maxHp, player.hp + dt * 45);
+  updateDummies(dt);
+  updateCourse(dt);
+}
 
 // ---------------------------------------------------------------- mouse look
 // Pointer lock when allowed; if the page is sandboxed without it, mouse movement over the window still turns.
@@ -569,13 +834,16 @@ function frame() {
     if (ev.landed > 9) { player.shake = Math.min(1, player.shake + 0.15); fx.burst(_p.copy(player.pos).setY(player.pos.y + 0.05), 12, [0.5, 0.5, 0.5], { speed: 3, up: 0.3, life: 0.4, size: 0.03, gravity: -4 }); }
     if (ev.step) sound.step(ev.step === 2);
     if (player.events.landed > 2) sound.land(player.events.landed);
+    movementFx(ev);
     shotCtx.world = world;
     shotCtx.aimAssist = settings.aimAssist;
-    arsenal.update(dt, keys.has('Space') || (settings.look === 'mouse' && mouseFire), shotCtx);
+    arsenal.update(dt, keys.has('KeyE') || (settings.look === 'mouse' && mouseFire), shotCtx);
     G.flowT -= dt;
     if (G.flowT <= 0) { G.flowT = 0.25; world.updateFlow(player.pos.x, player.pos.z); }
     zombies.update(dt, t, player, world, pipe.rtEnabled ? pipe : null);
     updatePickups(dt);
+    hookTarget = findHook();
+    if (G.mode === 'test') updateTest(dt);
     if (G.phase === 'combat') {
       G.spawnT -= dt;
       if (G.spawnQ.length && G.spawnT <= 0 && zombies.aliveCount < G.roster.maxAlive) {
@@ -603,6 +871,7 @@ function frame() {
   for (const f of map.builder.updaters) f(dt, t);
   camera.updateMatrixWorld();
   camera.getWorldDirection(_fwd);
+  updateHookVisuals(rdt, live);
   fx.update(dt, t, camera.position, pipe.u.uFlashPos.value, pipe.u.uFlashDir.value);
   if (lightning > 0) lightning = Math.max(0, lightning - dt * 2.5);
   rain.material.uniforms.uLightning.value = lightning;
@@ -630,7 +899,7 @@ function frame() {
     const st = arsenal.stats();
     ui.hud({
       wave: G.wave, left: G.spawnQ.length + zombies.aliveCount, credits: G.credits, kills: G.kills,
-      mapShort: MAPS[mapIndex].name.split(' ')[0],
+      mapShort: G.mode === 'test' ? 'PROVING' : MAPS[mapIndex].name.split(' ')[0],
       hp: player.hp, maxHp: player.maxHp,
       gunName: st.name, ammo: arsenal.ammo[arsenal.current], mag: st.mag,
       reload: arsenal.reloading ? 1 - arsenal.reloadT / arsenal.reloadMax : 0,

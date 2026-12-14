@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>NULL//WAVE</title>
-<meta name="claude:search" content="NULL//WAVE is a keyboard-only first-person zombie wave survival shooter in an acid-lime and cobalt graphic sci-fi style. Players pick one of three maps, a rainy jungle outpost, a neon city or an orbital hangar, then fight escalating waves with WASD, Space, X and arrow keys, buying upgrades and weapons between waves. It has a switchable ray-traced graphics mode with reflections, ambient occlusion and volumetric light.">
+<meta name="claude:search" content="NULL//WAVE is a keyboard-only first-person zombie wave survival shooter in an acid-lime and cobalt graphic sci-fi style. Players pick one of three maps, a rainy jungle outpost, a neon city or an orbital hangar, then fight escalating waves with WASD, E, Space and arrow keys, buying upgrades and weapons between waves. It has a switchable ray-traced graphics mode with reflections, ambient occlusion and volumetric light.">
 <style>/*__CSS__*/</style>
 </head>
 <body>
@@ -25,7 +25,7 @@
 <section id="menu" class="screen">
   <div class="poster">
     <div class="checker"></div>
-    <div class="meta"><span>TAU CETI IV</span><span>SIGNAL 0x7F / LOST</span></div>
+    <div class="meta"><span>RING 9 / LOW ORBIT</span><span>SIGNAL 0x7F / LOST</span></div>
     <h1 class="logo"><span>NULL</span><span class="w">WAVE<i>//</i></span></h1>
     <p class="tag">The dead are still transmitting. Hold the line as long as you can.</p>
     <div class="nums"><b>28</b><b>93</b><b>910</b><b>778</b></div>
@@ -36,6 +36,7 @@
     <div class="maps" id="maps"></div>
     <ul class="items" id="menu-items">
       <li data-act="start"><span>Deploy</span><em>Enter</em></li>
+      <li data-act="test"><span>Test field</span><em>Movement</em></li>
       <li data-act="gfx"><span>Graphics</span><b id="gfx-val">Standard</b></li>
       <li data-act="settings"><span>Settings</span></li>
       <li data-act="controls"><span>Controls</span></li>
@@ -60,15 +61,17 @@
     <div class="keys">
       <div><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd><span>Move</span></div>
       <div><kbd>&larr;</kbd><kbd>&rarr;</kbd><kbd>&uarr;</kbd><kbd>&darr;</kbd><span>Look / aim (or mouse: Settings &rarr; Look with)</span></div>
-      <div><kbd class="wide">Space</kbd><span>Shoot (hold)</span></div>
+      <div><kbd>E</kbd><span>Shoot (hold) &middot; or left click in mouse mode</span></div>
       <div><kbd>R</kbd><span>Reload</span></div>
       <div><kbd>1</kbd><kbd>2</kbd><kbd>3</kbd><kbd>4</kbd><span>Switch weapon</span></div>
-      <div><kbd>Q</kbd><kbd>E</kbd><span>Previous / next weapon</span></div>
+      <div><kbd>Q</kbd><span>Next weapon</span></div>
       <div><kbd class="wide">Shift</kbd><span>Sprint (hold)</span></div>
-      <div><kbd>X</kbd><span>Jump / double jump / wall jump</span></div>
+      <div><kbd class="wide">Space</kbd><span>Jump / double jump / wall jump</span></div>
       <div><kbd>C</kbd><span>Slide (keeps momentum)</span></div>
       <div><kbd>V</kbd><span>Dash (2 charges)</span></div>
       <div><kbd>W</kbd><span>Move along a wall mid-air to wall run</span></div>
+      <div><kbd>C</kbd><span>In the air: ground slam. Jump right after landing to bounce</span></div>
+      <div><kbd>Z</kbd><span>Grapple (hold). Hooks walls and anchors, yanks husks, pulls you to brutes</span></div>
       <div><kbd>F</kbd><span>Flashlight</span></div>
       <div><kbd>G</kbd><span>Toggle ray tracing</span></div>
       <div><kbd>Esc</kbd><kbd>P</kbd><span>Pause</span></div>
@@ -91,6 +94,9 @@
   </div>
   <div class="compass" id="compass"><div class="c-strip" id="c-strip"></div><div class="c-blips" id="c-blips"></div><i class="c-mark"></i></div>
   <div class="cross" id="cross"><i></i><i></i><i></i><i></i><b></b></div>
+  <div class="hookmark" id="hookmark"><i></i></div>
+  <div class="course" id="course"><span>Ring course</span><b id="c-time">0.00</b><em id="c-info"></em></div>
+  <div class="testkeys" id="testkeys"><b>Proving ground</b><span><kbd>Z</kbd> grapple</span><span><kbd>C</kbd> in air: slam</span><span><kbd>H</kbd> spawn husks</span><span><kbd>K</kbd> clear</span><span><kbd>T</kbd> reset</span></div>
   <div class="mv" id="h-mv"><div class="mv-dash"><i id="h-d0"><u></u></i><i id="h-d1"><u></u></i></div><b id="h-speed"></b></div>
   <div class="hitm" id="hitm"><i></i><i></i><i></i><i></i></div>
   <div class="hurt" id="hurt"></div>

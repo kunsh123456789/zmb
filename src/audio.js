@@ -246,6 +246,46 @@ export class Sound {
     this.wind.g.gain.setTargetAtTime(k * k * 0.22, now, 0.08);
     this.wind.f.frequency.setTargetAtTime(400 + k * 1600, now, 0.1);
   }
+  slamStart() {
+    this.voice({ src: 'noise', dur: 0.3, gain: 0.22, filter: 'bandpass', ff0: 600, ff1: 2600, fq: 1.2 });
+    this.voice({ src: 'osc', wave: 'sawtooth', f0: 420, f1: 120, dur: 0.25, gain: 0.05, filter: 'lowpass', ff0: 1500 });
+  }
+  slam(h) {
+    const k = Math.min(1, h / 12);
+    this.voice({ src: 'osc', wave: 'sine', f0: 90, f1: 22, dur: 0.5 + k * 0.3, gain: 0.9 });
+    this.voice({ src: 'noise', dur: 0.45, gain: 0.5 + k * 0.3, filter: 'lowpass', ff0: 2600, ff1: 120, rev: 0.6 });
+    this.voice({ src: 'osc', wave: 'square', f0: 70, f1: 30, dur: 0.18, gain: 0.12, filter: 'lowpass', ff0: 400 });
+    this.voice({ src: 'noise', dur: 0.08, gain: 0.25, filter: 'highpass', ff0: 4000, at: 0.02 });
+  }
+  slamBounce() {
+    this.voice({ src: 'osc', wave: 'sine', f0: 180, f1: 640, dur: 0.22, gain: 0.25 });
+    this.voice({ src: 'noise', dur: 0.3, gain: 0.25, filter: 'bandpass', ff0: 500, ff1: 3000, fq: 1.4 });
+  }
+  pad() {
+    this.voice({ src: 'osc', wave: 'square', f0: 140, f1: 900, dur: 0.28, gain: 0.08, filter: 'lowpass', ff0: 3000 });
+    this.voice({ src: 'osc', wave: 'sine', f0: 70, f1: 220, dur: 0.25, gain: 0.5 });
+    this.voice({ src: 'noise', dur: 0.4, gain: 0.25, filter: 'bandpass', ff0: 400, ff1: 2400, fq: 1 });
+  }
+  boost() {
+    this.voice({ src: 'osc', wave: 'sawtooth', f0: 220, f1: 880, dur: 0.18, gain: 0.06, filter: 'lowpass', ff0: 2500 });
+    this.voice({ src: 'noise', dur: 0.25, gain: 0.2, filter: 'bandpass', ff0: 1200, ff1: 4000, fq: 1.5 });
+  }
+  hookFire() {
+    this.voice({ src: 'noise', dur: 0.08, gain: 0.2, filter: 'highpass', ff0: 3000 });
+    this.voice({ src: 'osc', wave: 'square', f0: 1800, f1: 600, dur: 0.07, gain: 0.05 });
+  }
+  hookHit(pos) {
+    this.voice({ src: 'osc', wave: 'sine', f0: 320, f1: 120, dur: 0.12, gain: 0.35, pos });
+    this.voice({ src: 'noise', dur: 0.06, gain: 0.3, filter: 'bandpass', ff0: 2500, fq: 2, pos });
+    this.voice({ src: 'osc', wave: 'triangle', f0: 1200, f1: 1250, dur: 0.15, gain: 0.05, at: 0.03 });
+  }
+  hookMiss() { this.voice({ src: 'osc', wave: 'square', f0: 500, f1: 300, dur: 0.06, gain: 0.04 }); }
+  ring(n, last) {
+    const f = 660 * Math.pow(2, Math.min(n, 14) / 12);
+    this.voice({ src: 'osc', wave: 'triangle', f0: f, dur: 0.25, gain: 0.12 });
+    this.voice({ src: 'osc', wave: 'triangle', f0: f * 1.5, dur: 0.3, gain: 0.08, at: 0.06 });
+    if (last) for (let i = 0; i < 4; i++) this.voice({ src: 'osc', wave: 'square', f0: 880 * Math.pow(2, i / 3), dur: 0.14, gain: 0.07, at: 0.15 + i * 0.09 });
+  }
   slide() {
     this.voice({ src: 'noise', dur: 0.55, attack: 0.01, gain: 0.16, filter: 'lowpass', ff0: 1800, ff1: 500 });
   }

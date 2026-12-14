@@ -44,6 +44,17 @@ export class World {
     return g;
   }
 
+  // Lowest underside above a body's head (feet at y), or Infinity.
+  ceilingAt(x, z, r, y) {
+    let c0 = Infinity;
+    for (const c of this.colliders) {
+      if (c.minY === undefined || c.minY < y + 1.0 || c.minY >= c0) continue;
+      if (x + r < c.minX || x - r > c.maxX || z + r < c.minZ || z - r > c.maxZ) continue;
+      c0 = c.minY;
+    }
+    return c0;
+  }
+
   // Nearest wall face within reach of a body at feet height y. Returns {nx, nz, d} (normal points
   // from the wall toward the body) or null. Ignores low props, things below the feet and invisible bounds.
   wallContact(x, z, reach, y) {

@@ -8,12 +8,15 @@ import * as THREE from 'three';
 export const MV = {
   walk: 8.5, sprint: 1.3, groundAccel: 95, stopDecel: 140, overDecay: 1.3,
   airAccel: 30, airDrag: 0.1, gravity: 30, fallMul: 1.35,
-  jumpV: 8.7, jumpCut: 0.5, doubleV: 8.4, coyote: 0.12, buffer: 0.14, hopGrace: 0.12,
+  jumpV: 10.6, jumpCut: 0.5, doubleV: 10, coyote: 0.12, buffer: 0.14, hopGrace: 0.12,
   slideBoost: 4, slideMin: 3.5, slideFriction: 0.5, slideEnd: 3.2, slideJump: 1.1,
-  wallOut: 6.8, wallUp: 8.4, wallJumps: 3,
+  wallOut: 6.8, wallUp: 9.6, wallJumps: 3,
   wallRunMin: 9, wallRunTime: 2.0, wallRunGrav: 2.4, wallSlip: 0.45,
   dashSpeed: 24, dashTime: 0.16, dashCharges: 2, dashRecharge: 1.1,
   step: 0.45, maxSpeed: 26,
+  slamSpeed: 44, slamMin: 1.4, slamBounce: 0.35,
+  hookAccel: 78, hookMax: 34, hookGrav: 0.3, hookTime: 3,
+  padCD: 0.35, boostAdd: 7, boostMax: 24,
 };
 const STEP = 1 / 120;
 
@@ -66,6 +69,34 @@ export class Player {
     this.maxHp = 100; this.hp = 100;
     this.armor = 0; this.speedMul = 1;
     this.alive = true; this.shake = 0; this.lastHurt = 0; this.invuln = 0;
+    this.slamming = false; this.slamFrom = 0; this.slamBounceT = 0; this.slamH = 0;
+    this.hook = null; this.hookHeld = false;
+    this.padCD = 0; this.onBoost = false;
+    this.pads = this.pads || null; this.boosts = this.boosts || null;
+  }
+
+  // Grapple: pull toward a world point. `target` may be an object with a .pos to follow.
+  attachHook(point, target = null) {
+    this.hook = { p: point.clone(), target, t: 0 };
+    this.slamming = false; this.sliding = false; this.endWallRun(0.2);
+    if (this.grounded) { this.grounded = false; this.vy = Math.max(this.vy, 6); this.pos.y += 0.02; }
+    this.jumpCutOK = false;
+  }
+
+  releaseHook(fling = false) {
+    if (!this.hook) return;
+    this.hook = null;
+    if (fling) this.vy = Math.max(this.vy, 0) + 4.5;
+    this.events.hookOff = true;
+  }
+
+  // External shove (weapon recoil jumps, explosions).
+  knock(vx, vy, vz) {
+    this.vel.x += vx; this.vel.z += vz;
+    if (vy > 0) { this.vy = Math.max(this.vy, 0) + vy; this.grounded = false; this.pos.y += 0.01; }
+    else this.vy += vy;
+    this.jumpCutOK = false; this.slamming = false;
+    this.endWallRun(0.2);
   }
 
   endWallRun(cd) {
@@ -95,6 +126,7 @@ export class Player {
     const ev = this.events;
     ev.jumped = false; ev.landed = 0; ev.double = false; ev.wallJump = false; ev.slide = false;
     ev.step = 0; ev.dash = false; ev.mantle = false;
+    ev.pad = null; ev.boost = false; ev.slamStart = false; ev.slam = 0; ev.slamBounce = false; ev.dashJump = false; ev.hookOff = false; ev.hookReq = false;
 
     // ---------- look ----------
     if (opts.look === 'mouse') {
@@ -137,7 +169,7 @@ export class Player {
     }
     const len = Math.hypot(fx, fz);
     if (len > 0) { fx /= len; fz /= len; }
-    const jumpKey = able && keys.has('KeyX');
+    const jumpKey = able && (keys.has('Space') || keys.has('KeyX'));
     const slideKey = able && keys.has('KeyC');
     const dashKey = able && keys.has('KeyV');
     const sprint = able && (keys.has('ShiftLeft') || keys.has('ShiftRight'));
@@ -146,14 +178,19 @@ export class Player {
     this.jumpHeld = jumpKey;
     const dashPress = dashKey && !this.dashHeld;
     this.dashHeld = dashKey;
-    const inp = { fx, fz, has: len > 0, slideKey, sprint, dashPress };
+    const slamPress = slideKey && !this.slideHeld && !this.grounded;
+    const hookKey = able && keys.has('KeyZ');
+    if (hookKey && !this.hookHeld) this.events.hookReq = true; // main picks the target and calls attachHook
+    if (!hookKey && this.hookHeld) this.releaseHook();
+    this.hookHeld = hookKey;
+    const inp = { fx, fz, has: len > 0, slideKey, sprint, dashPress, slamPress };
 
     // ---------- fixed-step physics ----------
     this.acc = Math.min(this.acc + dt, 0.25);
     while (this.acc >= STEP) {
       this.acc -= STEP;
       this.step(STEP, inp, world);
-      inp.dashPress = false;
+      inp.dashPress = false; inp.slamPress = false;
     }
 
     // ---------- per-frame presentation ----------
@@ -207,7 +244,7 @@ export class Player {
     const runSpeed = MV.walk * this.speedMul * (inp.sprint && inp.has ? (inp.fz > 0 ? 1.12 : MV.sprint) : 1);
     this.jumpBuf -= dt;
     this.coyote = this.grounded ? MV.coyote : this.coyote - dt;
-    this.slideCD -= dt; this.wallRunCD -= dt; this.landT += dt;
+    this.slideCD -= dt; this.wallRunCD -= dt; this.landT += dt; this.padCD -= dt; this.slamBounceT -= dt;
     if (this.dashCharges < MV.dashCharges) {
       this.dashRefill += dt;
       if (this.dashRefill >= MV.dashRecharge) { this.dashRefill = 0; this.dashCharges++; }
@@ -231,6 +268,76 @@ export class Player {
     let speed = Math.hypot(v.x, v.z);
     const wall = this.grounded ? null : world.wallContact(this.pos.x, this.pos.z, 0.35 + 0.32, this.pos.y);
 
+    // ----- launch pads + speed strips -----
+    if (this.pads && this.padCD <= 0 && this.pos.y < 0.5) {
+      for (const p of this.pads) {
+        if (Math.hypot(this.pos.x - p.x, this.pos.z - p.z) > p.r) continue;
+        v.x = p.v.x; v.z = p.v.z; this.vy = p.v.y;
+        this.grounded = false; this.pos.y += 0.02; this.coyote = 0; this.jumpCutOK = false;
+        this.airJumps = 1; this.wallJumps = MV.wallJumps; this.dashCharges = MV.dashCharges;
+        this.sliding = false; this.slamming = false; this.endWallRun(0.2); this.releaseHook();
+        this.padCD = MV.padCD; this.fovKick = Math.max(this.fovKick, 10);
+        ev.pad = p;
+        break;
+      }
+    }
+    if (this.boosts) {
+      let on = false;
+      if (this.grounded) for (const b of this.boosts) if (this.pos.x > b.minX && this.pos.x < b.maxX && this.pos.z > b.minZ && this.pos.z < b.maxZ) { on = true; break; }
+      if (on && !this.onBoost) {
+        let dx = v.x, dz = v.z, l = Math.hypot(dx, dz);
+        if (l < 1) { dx = -sin; dz = -cos; l = 1; }
+        const sp = Math.min(MV.boostMax, Math.max(speed, runSpeed) + MV.boostAdd);
+        v.x = dx / l * sp; v.z = dz / l * sp; speed = sp;
+        this.landT = 0; this.fovKick = Math.max(this.fovKick, 6);
+        ev.boost = true;
+      }
+      this.onBoost = on;
+    }
+
+    // ----- ground slam: crouch in the air -----
+    if (inp.slamPress && !this.slamming && !this.wallRun && !this.hook) {
+      const g = world.groundAt(this.pos.x, this.pos.z, 0.2, this.pos.y + 0.05);
+      if (this.pos.y - g > MV.slamMin) {
+        this.slamming = true; this.slamFrom = this.pos.y;
+        this.vy = -MV.slamSpeed; v.x *= 0.15; v.z *= 0.15;
+        this.dashT = 0; this.slideArmed = false; this.jumpCutOK = false;
+        ev.slamStart = true;
+      }
+    }
+
+    // ----- grapple pull -----
+    if (this.hook) {
+      const h = this.hook;
+      h.t += dt;
+      if (h.target) { if (h.target.dead || !h.target.pos) { this.releaseHook(); } else h.p.set(h.target.pos.x, h.target.pos.y + 1.2, h.target.pos.z); }
+    }
+    if (this.hook) {
+      const h = this.hook;
+      const dx = h.p.x - this.pos.x, dy = h.p.y - (this.pos.y + 1.1), dz = h.p.z - this.pos.z;
+      const d = Math.hypot(dx, dy, dz);
+      if (h.target && d < 3) { v.x *= 0.08; v.z *= 0.08; this.vy = Math.min(this.vy, 3); this.releaseHook(true); } // arrive beside a heavy
+      else if (d < 1.6 || h.t > MV.hookTime) { this.releaseHook(true); }
+      else {
+        const ux = dx / d, uy = dy / d, uz = dz / d;
+        const a = MV.hookAccel * dt;
+        v.x += ux * a; this.vy += uy * a; v.z += uz * a;
+        // bleed sideways velocity so the line reels you in instead of orbiting
+        const along = v.x * ux + this.vy * uy + v.z * uz;
+        const k = Math.exp(-dt * 2.5);
+        v.x = ux * along + (v.x - ux * along) * k; this.vy = uy * along + (this.vy - uy * along) * k; v.z = uz * along + (v.z - uz * along) * k;
+        if (inp.has) { v.x += wx * MV.airAccel * 0.5 * dt; v.z += wz * MV.airAccel * 0.5 * dt; }
+        const sp3 = Math.hypot(v.x, this.vy, v.z);
+        if (sp3 > MV.hookMax) { const f = MV.hookMax / sp3; v.x *= f; this.vy *= f; v.z *= f; }
+        if (this.jumpBuf > 0) { // jump off the line: keep the speed, pop up
+          this.jumpBuf = 0; this.releaseHook(); this.vy = Math.max(this.vy, 0) + MV.doubleV * 0.7; ev.double = true;
+        } else {
+          this.integrate(dt, world, MV.hookGrav);
+          return;
+        }
+      }
+    }
+
     // ----- dash -----
     if (inp.dashPress && this.dashCharges > 0 && this.dashT <= 0) {
       let dx = wx, dz = wz;
@@ -241,6 +348,16 @@ export class Player {
       this.endWallRun(0.15); this.sliding = false;
       this.fovKick = 9;
       ev.dash = true;
+    }
+    if (this.dashT > 0 && this.jumpBuf > 0 && (this.grounded || this.coyote > 0 || this.airJumps > 0)) {
+      // dash-jump: cash the dash into a long, flat leap
+      if (!(this.grounded || this.coyote > 0)) this.airJumps--;
+      const out = MV.dashSpeed * 0.88;
+      v.x = this.dashDir.x * out; v.z = this.dashDir.z * out;
+      this.vy = MV.jumpV * 0.92;
+      this.dashT = 0; this.grounded = false; this.coyote = 0; this.jumpBuf = 0; this.jumpCutOK = false;
+      this.fovKick = Math.max(this.fovKick, 8);
+      ev.dashJump = true;
     }
     if (this.dashT > 0) {
       this.dashT -= dt;
@@ -257,6 +374,11 @@ export class Player {
     if (this.jumpBuf > 0) {
       if (this.grounded || this.coyote > 0) {
         this.vy = MV.jumpV;
+        if (this.slamBounceT > 0) { // jump right after a slam: launch by how far you fell
+          this.vy += Math.min(15, 5 + this.slamH * 0.9); this.slamBounceT = 0;
+          this.fovKick = Math.max(this.fovKick, 8);
+          ev.slamBounce = true;
+        }
         if (this.sliding) { this.sliding = false; this.slideCD = 0.15; v.x *= MV.slideJump; v.z *= MV.slideJump; }
         this.grounded = false; this.coyote = 0; this.jumpBuf = 0; this.jumpCutOK = true;
         ev.jumped = true;
@@ -273,6 +395,7 @@ export class Player {
         this.endWallRun(0.3);
         this.jumpBuf = 0; this.jumpCutOK = false;
         this.fovKick = Math.max(this.fovKick, 4);
+        this.slamming = false;
         ev.wallJump = true;
       } else if (this.airJumps > 0) {
         this.airJumps--;
@@ -281,7 +404,7 @@ export class Player {
           const sp = Math.max(speed, runSpeed * 0.9);
           v.x = wx * sp; v.z = wz * sp;
         }
-        this.jumpBuf = 0; this.jumpCutOK = false;
+        this.jumpBuf = 0; this.jumpCutOK = false; this.slamming = false;
         ev.double = true;
       }
     }
@@ -290,7 +413,7 @@ export class Player {
     // ----- slide -----
     const slideFresh = inp.slideKey && (!this.slideHeld || this.slideArmed);
     this.slideHeld = inp.slideKey;
-    if (!this.grounded) this.slideArmed = true;
+    if (!this.grounded && !this.slamming) this.slideArmed = true;
     if (this.grounded && slideFresh && !this.sliding && speed > MV.slideMin) {
       this.slideArmed = false;
       this.sliding = true;
@@ -320,7 +443,7 @@ export class Player {
     }
 
     // ----- ledge mantle: pushing forward into something up to chest height -----
-    if (inp.fz < 0 && this.mantleT < 0 && !this.sliding) {
+    if (inp.fz < 0 && this.mantleT < 0 && !this.sliding && !this.slamming) {
       const fwx = -sin, fwz = -cos;
       const lo = this.grounded ? MV.step : 0.3, hi = this.grounded ? 1.15 : 1.75;
       if (this.grounded || this.vy < 3) {
@@ -377,6 +500,8 @@ export class Player {
         const tl = Math.hypot(tx, tz), a = MV.groundAccel * dt * (1 + (tl > runSpeed ? 0.6 : 0));
         if (tl <= a) { v.x += tx; v.z += tz; } else { v.x += tx / tl * a; v.z += tz / tl * a; }
       }
+    } else if (this.slamming) {
+      this.vy = Math.min(this.vy, -MV.slamSpeed);
     } else {
       const cap = Math.max(speed, runSpeed);
       if (inp.has) { v.x += wx * MV.airAccel * dt; v.z += wz * MV.airAccel * dt; }
@@ -389,7 +514,8 @@ export class Player {
 
   integrate(dt, world, gravity) {
     const v = this.vel, ev = this.events;
-    { const sp = Math.hypot(v.x, v.z); if (sp > MV.maxSpeed && this.dashT <= 0) { v.x *= MV.maxSpeed / sp; v.z *= MV.maxSpeed / sp; } }
+    const gm = gravity === true ? 1 : gravity === false ? 0 : gravity;
+    { const cap = this.hook ? MV.hookMax : MV.maxSpeed, sp = Math.hypot(v.x, v.z); if (sp > cap && this.dashT <= 0) { v.x *= cap / sp; v.z *= cap / sp; } }
     const step = this.grounded ? MV.step : 0.05;
     const px = this.pos.x + v.x * dt, pz = this.pos.z + v.z * dt;
     this.pos.x = px; this.pos.z = pz;
@@ -399,13 +525,18 @@ export class Player {
       const nx = ddx / dd, nz = ddz / dd, into = v.x * nx + v.z * nz;
       if (into < 0) { v.x -= nx * into; v.z -= nz * into; }
     }
-    if (gravity) {
-      if (this.wallRun) {
+    if (gm) {
+      if (this.hook) this.vy -= MV.gravity * gm * dt;
+      else if (this.wallRun) {
         const g = this.wallRunT > MV.wallRunTime ? MV.gravity * 0.6 : MV.wallRunGrav; // slip down at the end
         this.vy = Math.max(this.vy - g * dt, -4);
       } else this.vy -= MV.gravity * (this.vy < 0 ? MV.fallMul : 1) * dt;
     }
     let ny = this.pos.y + this.vy * dt;
+    if (this.vy > 0) { // bonk heads on undersides
+      const ceil = world.ceilingAt(this.pos.x, this.pos.z, 0.3, this.pos.y);
+      if (ny + 1.8 > ceil) { ny = Math.max(this.pos.y, ceil - 1.8); this.vy = 0; this.jumpCutOK = false; }
+    }
     const g = world.groundAt(this.pos.x, this.pos.z, 0.2, this.pos.y + step);
     if (ny <= g) {
       if (!this.grounded) {
@@ -414,6 +545,14 @@ export class Player {
         this.airJumps = 1; this.wallJumps = MV.wallJumps; this.landT = 0;
         this.endWallRun(0);
         this.jumpCutOK = false;
+        if (this.slamming) {
+          this.slamming = false;
+          this.slamH = Math.max(0, this.slamFrom - g);
+          this.slamBounceT = MV.slamBounce;
+          this.slideArmed = false; this.sliding = false;
+          ev.slam = Math.max(1, this.slamH);
+        }
+        if (this.hook && this.hook.t > 0.15) this.releaseHook();
       } else if (g > this.pos.y + 0.02) this.stepOffset -= g - this.pos.y; // smooth step-up
       ny = g; this.vy = 0; this.grounded = true;
     } else this.grounded = false;

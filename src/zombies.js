@@ -321,6 +321,7 @@ export class ZombieManager {
     if (z.type === 'brute') return 'burst';
     if (z.type === 'glitch') return 'dissolve';
     if (hit.weapon === 'rail') return 'rail';
+    if (hit.weapon === 'slam') return 'burst';
     if (hit.weapon === 'shotgun' && (hit.dist || 99) < 9) return 'burst';
     if (head) return 'head';
     if (hit.weapon === 'smg') return 'dissolve';
@@ -476,6 +477,20 @@ export class ZombieManager {
         }
       }
 
+      // grappled toward the player: fly in, then stagger
+      if (z.yank) {
+        z.yank.t += dt / 0.28;
+        const k = Math.min(1, z.yank.t), e = 1 - (1 - k) * (1 - k);
+        z.pos.x = z.yank.from.x + (z.yank.to.x - z.yank.from.x) * e;
+        z.pos.z = z.yank.from.z + (z.yank.to.z - z.yank.from.z) * e;
+        world.collide(z.pos, z.def.radius * 0.8);
+        m.root.position.set(z.pos.x, Math.sin(k * Math.PI) * 0.9, z.pos.z);
+        m.root.rotation.x = -Math.sin(k * Math.PI) * 0.5;
+        this.animate(z, dt, t, 0);
+        z.updateHitSpheres();
+        if (k >= 1) { z.yank = null; z.stagger = 0.3; z.attackCD = Math.max(z.attackCD, 0.7); m.root.rotation.x = 0; }
+        continue;
+      }
       const reach = z.def.reach;
       let moveSpeed = z.speed * (1 - z.stagger * 2.5);
       z.stagger = Math.max(0, z.stagger - dt);
@@ -486,7 +501,7 @@ export class ZombieManager {
         z.attackT += dt;
         if (z.attackT > 0.38 && !z.hitDone) {
           z.hitDone = true;
-          if (dist < reach + 0.4 && this.onPlayerHit) this.onPlayerHit(z);
+          if (dist < reach + 0.4 && ppos.y < 1.4 && this.onPlayerHit) this.onPlayerHit(z); // jump over them to dodge
           this.sound.swipe(z.torsoPos);
         }
         if (z.attackT > 0.75) { z.state = 'chase'; z.attackCD = z.def.rate; }

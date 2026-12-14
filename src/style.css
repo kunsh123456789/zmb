@@ -231,3 +231,23 @@ kbd.wide { min-width: 5em; }
 .mv b { font: 700 11px/1 var(--mono); color: rgba(236,236,230,.7); letter-spacing: .05em; min-height: 11px; }
 .mv b.fast { color: var(--lime); }
 .mv.wr .mv-dash i.on { background: #fff; }
+
+/* grapple target marker: a diamond that sits on the hook point */
+.hookmark { position: absolute; left: 0; top: 0; width: 26px; height: 26px; margin: -13px 0 0 -13px; pointer-events: none; display: none; }
+.hookmark i { position: absolute; inset: 4px; border: 2px solid var(--lime); transform: rotate(45deg); box-shadow: 0 0 8px rgba(200,255,0,.7); }
+.hookmark.on { display: block; }
+.hookmark.anchor i { inset: 0; border-width: 3px; }
+.hookmark.wall i { inset: 9px; border-width: 1px; opacity: .55; box-shadow: none; }
+.hookmark.foe i { border-color: #ff3a6a; box-shadow: 0 0 8px rgba(255,58,106,.7); }
+/* proving ground HUD */
+.course { position: absolute; right: 22px; top: 20px; display: none; flex-direction: column; align-items: flex-end; gap: 2px; background: rgba(10,10,12,.6); border-right: 4px solid var(--lime); padding: 8px 12px; }
+.course.on { display: flex; }
+.course span { font: 700 11px var(--mono); color: rgba(236,236,230,.6); text-transform: uppercase; letter-spacing: .08em; }
+.course b { font: 900 40px/.95 var(--disp); color: #fff; font-variant-numeric: tabular-nums; }
+.course b.run { color: var(--lime); }
+.course em { font: 700 12px var(--mono); font-style: normal; color: var(--lime); }
+.testkeys { position: absolute; left: 22px; top: 20px; display: none; flex-direction: column; gap: 4px; font: 700 11px var(--mono); color: rgba(236,236,230,.75); }
+.testkeys.on { display: flex; }
+.testkeys b { font: 900 18px var(--disp); color: var(--lime); text-transform: uppercase; }
+.testkeys kbd { display: inline-block; min-width: 18px; padding: 1px 4px; margin-right: 6px; border: 1px solid rgba(236,236,230,.5); text-align: center; color: #fff; }
+#hud.test .wave-box, #hud.test .cred-box { display: none; }
