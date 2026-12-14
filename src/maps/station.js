@@ -42,20 +42,21 @@ export function buildStation(renderer) {
   B.box(0, H, 0, HALF * 2 + 4, 1, HALF * 2 + 4, ceilMat, { collide: false, pcolor: '#26282c' });
   for (let i = -2; i <= 2; i++) {
     B.box(i * 9.5, H - 1.2, 0, 1, 1.2, HALF * 2, frameMat, { collide: false, proxy: false });
-    B.glow(i * 9.5, H - 1.28, 0, 0.5, 0.08, HALF * 2 - 2, '#eef3ff', 6, { proxy: i % 2 === 0 });
+    B.glow(i * 9.5, H - 1.28, 0, 0.5, 0.08, HALF * 2 - 2, '#eef3ff', 3, { proxy: i % 2 === 0 });
   }
   // floor trim lights
   B.glow(0, 0.02, -HALF + 0.3, HALF * 2, 0.05, 0.2, '#2a2cff', 6, { proxy: false });
   B.glow(0, 0.02, HALF - 0.3, HALF * 2, 0.05, 0.2, '#2a2cff', 6, { proxy: false });
 
   // ---------- the docked shuttle ----------
-  const hull = new THREE.MeshPhysicalMaterial({ color: 0xe9e9e4, roughness: 0.3, metalness: 0.2, clearcoat: 0.8, clearcoatRoughness: 0.15 });
+  const hull = new THREE.MeshPhysicalMaterial({ color: 0x15161a, roughness: 0.5, metalness: 0.1, clearcoat: 0.25, clearcoatRoughness: 0.4, envMapIntensity: 0.12 });
+  const hullTop = new THREE.MeshPhysicalMaterial({ color: 0xe9e9e4, roughness: 0.3, metalness: 0.2, clearcoat: 0.8 });
   const limeMat = new THREE.MeshPhysicalMaterial({ color: 0xc8ff00, roughness: 0.35, clearcoat: 0.6 });
   const darkGlass = new THREE.MeshPhysicalMaterial({ color: 0x07080c, roughness: 0.05, metalness: 0.3, clearcoat: 1 });
-  B.box(0, 1.3, 0, 12, 3.6, 5, hull, { radius: 1.2, pcolor: '#e0e0dc' });
+  B.box(0, 1.3, 0, 12, 3.6, 5, hull, { radius: 0.45, pcolor: '#1d1e22' });
   B.box(0, 1.25, 0, 12.1, 0.5, 5.1, limeMat, { radius: 0.2, collide: false, proxy: false });
   B.box(-6.4, 2.2, 0, 1.6, 1.6, 3.6, darkGlass, { radius: 0.6, collide: false, proxy: false });
-  B.box(1.5, 4.9, 0, 6, 1.4, 3.6, hull, { radius: 0.6, collide: false, pcolor: '#e0e0dc' });
+  B.box(1.5, 4.9, 0, 6, 1.4, 3.6, hullTop, { radius: 0.6, collide: false, pcolor: '#e0e0dc' });
   B.glow(6.15, 2.2, -1.3, 0.2, 1.2, 1.2, '#4a5cff', 8);
   B.glow(6.15, 2.2, 1.3, 0.2, 1.2, 1.2, '#4a5cff', 8);
   for (const [sx, sz] of [[-4, -2], [4, -2], [-4, 2], [4, 2]]) B.box(sx, 0, sz, 0.4, 1.4, 0.4, frameMat, { collide: false, proxy: false });

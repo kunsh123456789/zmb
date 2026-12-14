@@ -417,7 +417,7 @@ export class Pipeline {
       depthTest: false, depthWrite: false,
     });
     this.quad = new FullScreenQuad(this.rtMat);
-    this.bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.85, 0.55, 0.9);
+    this.bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.85, 0.5, 1.25);
     this.resize();
   }
 
