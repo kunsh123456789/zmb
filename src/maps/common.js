@@ -24,14 +24,14 @@ export function addSun(B, color, intensity, dir, half = 40, mapSize = 2048) {
   return l;
 }
 
-export function addBounds(B, half) {
+export function addBounds(B, half, H = 6) {
   const t = 2;
   const opts = { proxy: false, cast: false, receive: false };
   const inv = new THREE.MeshBasicMaterial({ visible: false });
-  B.box(0, 0, -half - t / 2, half * 2 + t * 2, 6, t, inv, opts);
-  B.box(0, 0, half + t / 2, half * 2 + t * 2, 6, t, inv, opts);
-  B.box(-half - t / 2, 0, 0, t, 6, half * 2, inv, opts);
-  B.box(half + t / 2, 0, 0, t, 6, half * 2, inv, opts);
+  B.box(0, 0, -half - t / 2, half * 2 + t * 2, H, t, inv, opts);
+  B.box(0, 0, half + t / 2, half * 2 + t * 2, H, t, inv, opts);
+  B.box(-half - t / 2, 0, 0, t, H, half * 2, inv, opts);
+  B.box(half + t / 2, 0, 0, t, H, half * 2, inv, opts);
   // invisible boundaries are not wall-runnable
   for (let i = 1; i <= 4; i++) B.colliders[B.colliders.length - i].noWall = true;
 }

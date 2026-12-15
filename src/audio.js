@@ -366,10 +366,10 @@ export class Sound {
     this.voice({ src: 'noise', dur: 0.05, gain: wall ? 0.1 : 0.06, filter: 'lowpass', ff0: wall ? 1600 : 700, ff1: 200 });
   }
   jump() { this.voice({ src: 'noise', dur: 0.09, gain: 0.12, filter: 'bandpass', ff0: 900, ff1: 1800, fq: 1.2 }); }
-  land(v) {
+  land(v, pos = null) {
     const k = Math.min(1, v / 9);
-    this.voice({ src: 'osc', wave: 'sine', f0: 110, f1: 45, dur: 0.14, gain: 0.25 + k * 0.4 });
-    this.voice({ src: 'noise', dur: 0.12, gain: 0.15 + k * 0.25, filter: 'lowpass', ff0: 1400, ff1: 300 });
+    this.voice({ src: 'osc', wave: 'sine', f0: 110, f1: 45, dur: 0.14, gain: 0.25 + k * 0.4, pos });
+    this.voice({ src: 'noise', dur: 0.12, gain: 0.15 + k * 0.25, filter: 'lowpass', ff0: 1400, ff1: 300, pos });
   }
 
   hurt() {

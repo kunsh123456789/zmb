@@ -249,7 +249,7 @@ export class ZombieManager {
       const spheres = [
         [z.headPos, 0.2 * s, true],
         [z.torsoPos, 0.34 * s, false],
-        [_h.copy(z.pos).setY(0.55 * s), 0.26 * s, false],
+        [_h.copy(z.pos).setY(z.pos.y + 0.55 * s), 0.26 * s, false],
       ];
       let best = null;
       for (const [c, r, head] of spheres) {
@@ -421,7 +421,7 @@ export class ZombieManager {
       }
       if (z.state === 'rise') {
         const k = Math.min(1, z.t / 0.9);
-        m.root.position.set(z.pos.x, (-1.9 + 1.9 * (1 - Math.pow(1 - k, 3))) * s, z.pos.z);
+        m.root.position.set(z.pos.x, z.pos.y + (-1.9 + 1.9 * (1 - Math.pow(1 - k, 3))) * s, z.pos.z);
         z.yaw = Math.atan2(ppos.x - z.pos.x, ppos.z - z.pos.z);
         m.root.rotation.y = z.yaw;
         if (z.t > 0.9) { z.state = 'chase'; z.t = 0; }
@@ -446,6 +446,10 @@ export class ZombieManager {
           }
           if (!z.dissolve.length) { z.remove = true; this.scene.remove(m.root); continue; }
         }
+        { // killed mid-air: drop to whatever is below
+          const g = world.groundAt(z.pos.x, z.pos.z, 0.15, z.pos.y + 0.3);
+          if (z.pos.y > g) { z.vy = (z.vy || 0) - 30 * dt; z.pos.y = Math.max(g, z.pos.y + z.vy * dt); m.root.position.y = z.pos.y; }
+        }
         const k = Math.min(1, z.t / 0.55);
         m.body.rotation.x = k * 1.45 * Math.cos(z.fallDir || 0);
         m.body.rotation.z = -k * 1.45 * Math.sin(z.fallDir || 0) * 0.6;
@@ -453,7 +457,7 @@ export class ZombieManager {
         if (z.t > 1.1) {
           const d = (z.t - 1.1) / 0.6;
           m.root.scale.set(s * (1 + d * 0.2), s * Math.max(0.01, 1 - d), s * (1 + d * 0.2));
-          if (Math.random() < 0.5) this.fx.burst(z.pos.clone().setY(0.3), 2, [0.6, 0.8, 0], { speed: 1, up: 3, gravity: 2, size: 0.04 });
+          if (Math.random() < 0.5) this.fx.burst(z.pos.clone().setY(z.pos.y + 0.3), 2, [0.6, 0.8, 0], { speed: 1, up: 3, gravity: 2, size: 0.04 });
         }
         if (z.t > 1.7) { z.remove = true; this.scene.remove(m.root); }
         continue;
@@ -464,8 +468,18 @@ export class ZombieManager {
       const dist = toP.length();
       toP.divideScalar(Math.max(dist, 1e-4));
       let dir = _v;
-      if (dist < 4 && world.hasLOS(z.pos.x, z.pos.z, ppos.x, ppos.z)) dir.copy(toP);
-      else world.flowDir(z.pos.x, z.pos.z, dir);
+      const dh = ppos.y - z.pos.y;
+      // up on a roof (or level with the player on one): chase directly; on the ground follow the flow field
+      z.pressing = dh > 1.2 && z.pos.y <= 0.6 && world.perched && world.flowAt(z.pos.x, z.pos.z) >= 0 && world.flowAt(z.pos.x, z.pos.z) <= world.seedMin + 2;
+      if (z.pos.y > 0.6 && dh > -1.5) dir.copy(toP);
+      else if (z.pos.y > 0.6) dir.copy(toP);
+      else if (dist < 4 && Math.abs(dh) < 1.5 && world.hasLOS(z.pos.x, z.pos.z, ppos.x, ppos.z)) dir.copy(toP);
+      else if (z.pressing) dir.copy(toP); // at the foot of the player's perch: press in, then leap
+      else {
+        world.flowDir(z.pos.x, z.pos.z, dir);
+        if (world.flowStuck && world.perched && dh > 1.2) { dir.copy(toP); z.pressing = true; }
+      }
+      if (dir.lengthSq() < 0.25) dir.copy(toP);
       z.lastDir.lerp(dir, Math.min(1, dt * 6)).normalize();
 
       // separation
@@ -481,14 +495,51 @@ export class ZombieManager {
         }
       }
 
+      // leaping up onto a ledge / roof after the player
+      if (z.leap) {
+        const L = z.leap;
+        L.t += dt / L.dur;
+        const k = Math.min(1, L.t);
+        z.pos.x = L.from.x + (L.to.x - L.from.x) * k;
+        z.pos.z = L.from.z + (L.to.z - L.from.z) * k;
+        z.pos.y = L.from.y + (L.to.y - L.from.y) * k + Math.sin(k * Math.PI) * L.arc;
+        z.yaw = Math.atan2(L.to.x - L.from.x, L.to.z - L.from.z);
+        m.root.position.copy(z.pos);
+        m.root.rotation.y = z.yaw;
+        m.root.rotation.x = Math.sin(k * Math.PI) * 0.6;
+        this.animate(z, dt, t, 2.5);
+        z.updateHitSpheres();
+        if (k >= 1) {
+          z.leap = null; z.pos.y = L.to.y; m.root.rotation.x = 0; z.stagger = 0.12; z.vy = 0;
+          this.fx.burst(_h.copy(z.pos).setY(z.pos.y + 0.1), 12, [0.5, 0.5, 0.5], { speed: 2.5, up: 0.5, life: 0.4, size: 0.04, gravity: -6 });
+          this.sound.land(z.type === 'brute' ? 12 : 6, z.pos);
+        }
+        continue;
+      }
+      z.leapCD = (z.leapCD || 0) - dt;
+      if (dh > 1.2 && (dist < 8 || z.pressing) && z.leapCD <= 0 && z.state !== 'attack' && z.stagger <= 0.05) {
+        const reachH = Math.min(dist - 0.7, 5.5);
+        const tx = z.pos.x + toP.x * reachH, tz = z.pos.z + toP.z * reachH;
+        const ty = world.groundAt(tx, tz, 0.25, Math.min(z.pos.y + 12, ppos.y + 1));
+        if (ty - z.pos.y > 0.8 && ty <= ppos.y + 1) {
+          const up = ty - z.pos.y;
+          z.leap = { from: z.pos.clone(), to: new THREE.Vector3(tx, ty, tz), t: 0, dur: (0.4 + Math.sqrt(up) * 0.11) * (z.type === 'brute' ? 1.3 : z.type === 'runner' ? 0.8 : 1), arc: 1 + up * 0.15 };
+          z.leapCD = 1.2 + Math.random() * 1.5;
+          this.sound.groan(z.headPos, z.type === 'brute' ? 0.8 : 1.7);
+          continue;
+        }
+        z.leapCD = 0.3;
+      }
+
       // grappled toward the player: fly in, then stagger
       if (z.yank) {
         z.yank.t += dt / 0.28;
         const k = Math.min(1, z.yank.t), e = 1 - (1 - k) * (1 - k);
         z.pos.x = z.yank.from.x + (z.yank.to.x - z.yank.from.x) * e;
         z.pos.z = z.yank.from.z + (z.yank.to.z - z.yank.from.z) * e;
-        world.collide(z.pos, z.def.radius * 0.8);
-        m.root.position.set(z.pos.x, Math.sin(k * Math.PI) * 0.9, z.pos.z);
+        z.pos.y = z.yank.from.y + ((z.yank.to.y || 0) - z.yank.from.y) * e;
+        world.collide(z.pos, z.def.radius * 0.8, z.pos.y, 0.5);
+        m.root.position.set(z.pos.x, z.pos.y + Math.sin(k * Math.PI) * 0.9, z.pos.z);
         m.root.rotation.x = -Math.sin(k * Math.PI) * 0.5;
         this.animate(z, dt, t, 0);
         z.updateHitSpheres();
@@ -506,18 +557,29 @@ export class ZombieManager {
         z.attackT += dt;
         if (z.attackT > 0.38 && !z.hitDone) {
           z.hitDone = true;
-          if (dist < reach + 0.4 && ppos.y < 1.4 && this.onPlayerHit) this.onPlayerHit(z); // jump over them to dodge
+          if (dist < reach + 0.4 && Math.abs(ppos.y - z.pos.y) < 1.4 && this.onPlayerHit) this.onPlayerHit(z); // jump over them to dodge
           this.sound.swipe(z.torsoPos);
         }
         if (z.attackT > 0.75) { z.state = 'chase'; z.attackCD = z.def.rate; }
-      } else if (dist < reach && z.attackCD <= 0 && player.alive) {
+      } else if (dist < reach && Math.abs(dh) < 1.6 && z.attackCD <= 0 && player.alive) {
         z.state = 'attack'; z.attackT = 0; z.hitDone = false;
       }
 
       // teleporting corrupt shells
       if (z.def.teleport) {
         z.teleportT -= dt;
-        if (z.teleportT <= 0 && dist > 6) {
+        if (z.teleportT <= 0 && dh > 1.5 && dist < 30) {
+          // corrupt shells blink straight up onto the player's level
+          z.teleportT = 4 + Math.random() * 3;
+          const px = ppos.x - toP.x * 2.5, pz = ppos.z - toP.z * 2.5;
+          const g = world.groundAt(px, pz, 0.25, ppos.y + 0.5);
+          if (Math.abs(g - ppos.y) < 0.6) {
+            this.fx.chunks(z.torsoPos, 40, ICHOR.glitch, { speed: 3, size: 0.06, life: 1 });
+            this.sound.teleport(z.torsoPos);
+            z.pos.set(px, g, pz);
+            this.fx.burst(_h.copy(z.pos).setY(g + 1), 30, [4, 0.4, 3.5], { speed: 4, size: 0.05 });
+          }
+        } else if (z.teleportT <= 0 && dist > 6) {
           z.teleportT = 3.5 + Math.random() * 3;
           const steps = 6 + Math.floor(Math.random() * 4);
           const p = z.pos.clone();
@@ -539,14 +601,19 @@ export class ZombieManager {
       } else z.vel.set(0, 0, 0);
       z.pos.x += (z.vel.x + sep.x * 4) * dt;
       z.pos.z += (z.vel.z + sep.z * 4) * dt;
-      world.collide(z.pos, z.def.radius * 0.8);
+      world.collide(z.pos, z.def.radius * 0.8, z.pos.y, 0.5);
+      { // stand on whatever is underfoot; walk off edges and fall
+        const g = world.groundAt(z.pos.x, z.pos.z, 0.15, z.pos.y + 0.5);
+        if (z.pos.y > g + 0.02) { z.vy = (z.vy || 0) - 30 * dt; z.pos.y = Math.max(g, z.pos.y + z.vy * dt); if (z.pos.y <= g) z.vy = 0; }
+        else { z.pos.y = g; z.vy = 0; }
+      }
 
       const targetYaw = dist < 6 ? Math.atan2(toP.x, toP.z) : Math.atan2(z.lastDir.x, z.lastDir.z);
       let dy = targetYaw - z.yaw;
       while (dy > Math.PI) dy -= Math.PI * 2;
       while (dy < -Math.PI) dy += Math.PI * 2;
       z.yaw += dy * Math.min(1, dt * 8);
-      m.root.position.set(z.pos.x, 0, z.pos.z);
+      m.root.position.set(z.pos.x, z.pos.y, z.pos.z);
       m.root.rotation.y = z.yaw;
 
       this.animate(z, dt, t, moveSpeed);
@@ -568,7 +635,7 @@ export class ZombieManager {
         const s = z.def.scale;
         rt.writeSphere(z.torsoPos.x, z.torsoPos.y, z.torsoPos.z, 0.33 * s, PROXY_COL[z.type], 0);
         rt.writeSphere(z.headPos.x, z.headPos.y, z.headPos.z, 0.18 * s, PROXY_COL[z.type], 0);
-        rt.writeSphere(z.pos.x, 0.55 * s, z.pos.z, 0.25 * s, PROXY_COL[z.type], 0);
+        rt.writeSphere(z.pos.x, z.pos.y + 0.55 * s, z.pos.z, 0.25 * s, PROXY_COL[z.type], 0);
         rt.writeSphere(z.headPos.x, z.headPos.y + 0.02, z.headPos.z, 0.05, EYE[z.type], 1.2);
       }
       rt.endSpheres();

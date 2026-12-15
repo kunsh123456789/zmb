@@ -465,11 +465,38 @@ export class Pipeline {
   }
 
   // proxies: [{min:[x,y,z], max:[x,y,z], color:THREE.Color(linear), emissive:number, refl:number}]
+  // Big maps have more proxy boxes than the shader takes: keep them all and stream the nearest ones.
   setBoxes(proxies) {
-    const n = Math.min(proxies.length, MAX_BOXES);
+    this.allBoxes = proxies;
+    this.boxFrom = null;
+    this.updateBoxes(null, true);
+  }
+
+  updateBoxes(cam, force = false) {
+    const all = this.allBoxes;
+    if (!all) return;
+    if (!force && cam && this.boxFrom && this.boxFrom.distanceToSquared(cam) < 9) return;
+    let list = all;
+    if (all.length > MAX_BOXES && cam) {
+      // distance from the camera to each box surface, with big boxes favoured
+      const sc = this._sc || (this._sc = []);
+      sc.length = 0;
+      for (let i = 0; i < all.length; i++) {
+        const p = all[i];
+        const dx = Math.max(p.min[0] - cam.x, 0, cam.x - p.max[0]);
+        const dy = Math.max(p.min[1] - cam.y, 0, cam.y - p.max[1]);
+        const dz = Math.max(p.min[2] - cam.z, 0, cam.z - p.max[2]);
+        const size = (p.max[0] - p.min[0]) + (p.max[1] - p.min[1]) + (p.max[2] - p.min[2]);
+        sc.push({ p, k: Math.hypot(dx, dy, dz) - Math.min(20, size * 0.4) - (p.emissive ? 4 : 0) });
+      }
+      sc.sort((a, b) => a.k - b.k);
+      list = sc.slice(0, MAX_BOXES).map((e) => e.p);
+    } else if (all.length > MAX_BOXES) list = all.slice(0, MAX_BOXES);
+    if (cam) (this.boxFrom || (this.boxFrom = cam.clone())).copy(cam);
+    const n = list.length;
     const d = this.boxData;
     for (let i = 0; i < n; i++) {
-      const p = proxies[i];
+      const p = list[i];
       const o = i * 12;
       d[o] = p.min[0]; d[o + 1] = p.min[1]; d[o + 2] = p.min[2]; d[o + 3] = p.refl || 0;
       d[o + 4] = p.max[0]; d[o + 5] = p.max[1]; d[o + 6] = p.max[2]; d[o + 7] = p.emissive || 0;
@@ -477,7 +504,6 @@ export class Pipeline {
     }
     this.boxTex.needsUpdate = true;
     this.u.uBoxCount.value = n;
-    if (proxies.length > MAX_BOXES) console.warn('RT proxy boxes truncated', proxies.length);
   }
 
   // spheres: Float32 data written by caller via writeSphere

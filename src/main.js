@@ -317,15 +317,34 @@ function nextWave() {
   if (map.setAlarm) map.setAlarm(true);
 }
 
+// Spawn out of sight, 16-40 m away, at a point husks can walk from.
 function pickSpawn() {
-  const far = map.spawns.filter((s) => s.distanceTo(player.pos) > 14);
-  const list = far.length ? far : map.spawns;
-  for (let k = 0; k < 8; k++) {
-    const s = list[Math.floor(Math.random() * list.length)].clone();
-    s.x += (Math.random() - 0.5) * 2; s.z += (Math.random() - 0.5) * 2;
-    if (!world.isBlockedAt(s.x, s.z)) return s;
+  const pts = world.spawnPts || world.buildSpawnPoints(map.playerStart.x, map.playerStart.z);
+  camera.getWorldDirection(_fwd);
+  let best = null, bestS = -1e9;
+  for (let k = 0; k < 24; k++) {
+    const s = pts[Math.floor(Math.random() * pts.length)];
+    const dx = s.x - player.pos.x, dz = s.z - player.pos.z, d = Math.hypot(dx, dz);
+    const facing = (dx * _fwd.x + dz * _fwd.z) / (d || 1);
+    const score = -Math.abs(d - 26) * 0.15 - Math.max(0, facing - 0.35) * 6 + (d > 14 ? 0 : -20) + Math.random();
+    if (score > bestS) { bestS = score; best = s; }
   }
-  return list[0].clone();
+  const s = (best || map.spawns[0]).clone();
+  s.x += (Math.random() - 0.5) * 1.5; s.z += (Math.random() - 0.5) * 1.5;
+  return s;
+}
+
+// The sun's shadow map covers a 90 m box that follows the player (snapped to texels so edges don't swim).
+const _sunT = new THREE.Vector3();
+function followSun() {
+  const sun = map.sun;
+  if (!sun || !sun.castShadow || map.half <= 40) return;
+  const c = sun.shadow.camera;
+  const texel = (c.right - c.left) / sun.shadow.mapSize.x;
+  _sunT.set(Math.round(player.pos.x / texel) * texel, 0, Math.round(player.pos.z / texel) * texel);
+  sun.target.position.copy(_sunT);
+  sun.position.copy(_sunT).addScaledVector(map.sunDir, -80);
+  sun.target.updateMatrixWorld();
 }
 
 function waveCleared() {
@@ -540,7 +559,8 @@ function fireHook() {
     // light husks get reeled in to point-blank range
     const z = h.z;
     const fx0 = -Math.sin(player.yaw), fz0 = -Math.cos(player.yaw);
-    z.yank = { t: 0, from: z.pos.clone(), to: new THREE.Vector3(player.pos.x + fx0 * 1.7, 0, player.pos.z + fz0 * 1.7) };
+    const yx = player.pos.x + fx0 * 1.7, yz = player.pos.z + fz0 * 1.7;
+    z.yank = { t: 0, from: z.pos.clone(), to: new THREE.Vector3(yx, world.groundAt(yx, yz, 0.25, player.pos.y + 0.3), yz) };
     yankRope = z;
     sound.hookHit(z.torsoPos);
     fx.burst(z.torsoPos, 14, [2.4, 3, 0.3], { speed: 3, life: 0.3, size: 0.04, gravity: 0 });
@@ -779,6 +799,11 @@ const _fwd = new THREE.Vector3(), _p = new THREE.Vector3();
 function updateRTLights() {
   const u = pipe.u;
   const lights = map.builder.rtLights;
+  if (lights.length > MAX_RT_LIGHTS - 1) {
+    // big maps: only the lights nearest the camera feed the ray tracer
+    for (const L of lights) { L.light.getWorldPosition(_p); L._d = _p.distanceToSquared(camera.position) / (L.range * L.range); }
+    lights.sort((a, b) => a._d - b._d);
+  }
   let n = 0;
   for (const L of lights) {
     if (n >= MAX_RT_LIGHTS - 1) break;
@@ -880,7 +905,8 @@ function frame() {
   sound.setListener(camera.position, _fwd);
   sound.update(live && G.phase === 'combat' ? 1 : 0);
 
-  if (pipe.rtEnabled) updateRTLights();
+  if (pipe.rtEnabled) { updateRTLights(); pipe.updateBoxes(camera.position); }
+  followSun();
   dmgFlash = Math.max(0, dmgFlash - dt * 2.2);
   const fu = pipe.finalMat.uniforms;
   fu.uDamage.value = dmgFlash;

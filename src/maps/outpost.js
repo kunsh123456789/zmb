@@ -1,18 +1,20 @@
 // OUTPOST TAU-7: a rain-soaked rainforest research site under a hovering lime-and-black module.
 import * as THREE from 'three';
 import { MapBuilder, skyDome, buildEnv } from './builder.js';
-import { addGround, addSun, addBounds, ringSpawns, foliage } from './common.js';
+import { addGround, addSun, addBounds, ringSpawns, foliage, insideCollider } from './common.js';
+import { makeKit } from './kit.js';
 import * as T from '../textures.js';
 
 export function buildOutpost(renderer) {
   T.reseed(809);
   const B = new MapBuilder();
-  const HALF = 33;
+  const HALF = 62;
+  const K = makeKit(B);
 
   // ---------- ground ----------
   const gt = T.groundJungleTex();
   const groundMat = new THREE.MeshStandardMaterial({ map: gt.albedo, roughnessMap: gt.rough, roughness: 1, metalness: 0, envMapIntensity: 0.9 });
-  addGround(B, 160, groundMat);
+  addGround(B, 300, groundMat);
 
   // concrete pad under the module
   const padMat = new THREE.MeshStandardMaterial({ map: T.concreteTex('#7d807c'), roughness: 0.45, metalness: 0.05, envMapIntensity: 1 });
@@ -26,8 +28,8 @@ export function buildOutpost(renderer) {
   const darkMetal = new THREE.MeshStandardMaterial({ color: 0x1b1d20, roughness: 0.5, metalness: 0.7 });
   const greyMetal = new THREE.MeshStandardMaterial({ color: 0x5a5e63, roughness: 0.45, metalness: 0.7 });
 
-  B.box(3, 11, -9, 20, 8, 12, limeMat, { radius: 1.4, collide: false, pcolor: '#a8d400' });
-  B.box(-11.5, 10, -9, 9, 10.5, 12.5, blackMat, { radius: 1.6, collide: false, pcolor: '#141416' });
+  B.box(3, 11, -9, 20, 8, 12, limeMat, { radius: 1.4, pcolor: '#a8d400' });
+  B.box(-11.5, 10, -9, 9, 10.5, 12.5, blackMat, { radius: 1.6, pcolor: '#141416' });
   B.box(0, 8, -9, 16, 3, 9, darkMetal, { collide: false });
   // roof rail
   B.box(3, 19, -9, 18, 0.25, 0.25, greyMetal, { collide: false, proxy: false });
@@ -88,49 +90,157 @@ export function buildOutpost(renderer) {
   const beaconMesh = B.glow(24, 6, 20, 0.5, 0.5, 0.5, '#2a2cff', 10);
   const beacon = B.pointLight(0x3a3cff, 60, 16, 24, 6.3, 20, {});
 
-  // ---------- jungle ----------
+  // ================= DISTRICTS =================
+  const stone = new THREE.MeshStandardMaterial({ map: T.concreteTex('#5f665a'), roughness: 0.9, metalness: 0 });
+  stone.map.repeat.set(3, 3);
+  const stoneDark = new THREE.MeshStandardMaterial({ map: T.concreteTex('#3d4239'), roughness: 0.95 });
+  const labMat = new THREE.MeshStandardMaterial({ map: T.concreteTex('#d8d8d2'), roughness: 0.6, metalness: 0.05 });
+  const steel = new THREE.MeshStandardMaterial({ color: 0x34373c, roughness: 0.5, metalness: 0.7 });
+  const lime = new THREE.MeshStandardMaterial({ color: 0xc8ff00, roughness: 0.4, emissive: 0x253000 });
+
+  // ---- NORTH: stepped ruin with a shrine on top ----
+  K.block(0, -46, 26, 18, 3, stone, { uvScale: 4, pcolor: '#5a6055' });
+  K.block(0, -46, 18, 12, 3, stone, { y0: 3, uvScale: 4, pcolor: '#5a6055' });
+  K.block(0, -46.5, 10, 7, 3, stone, { y0: 6, uvScale: 4, pcolor: '#5a6055' });
+  K.stairs(0, -33, '-z', 4, 3, stoneDark);
+  K.stairs(0, -37, '-z', 3.5, 3, stoneDark, { y0: 3, run: 0.375 });
+  K.stairs(0, -40, '-z', 3, 3, stoneDark, { y0: 6, run: 0.375 });
+  for (const [x, z] of [[-2.6, -48.5], [2.6, -48.5], [-2.6, -44.5], [2.6, -44.5]]) B.box(x, 9, z, 0.7, 3.6, 0.7, stoneDark, { proxy: false });
+  K.slab(0, 13, -46.5, 7, 6, stone, {});
+  B.glow(0, 9.02, -46.5, 1.6, 0.05, 1.6, '#ff8a3a', 6, { proxy: false });
+  B.pointLight(0xff8a3a, 70, 18, 0, 10.5, -46.5, {});
+  // broken ruin walls flanking it: wall-run lanes
+  for (const sx of [-1, 1]) {
+    B.box(sx * 18, 0, -50, 1, 6, 12, stone, { uvScale: 4, pcolor: '#5a6055' });
+    B.box(sx * 18, 0, -36, 1, 4.5, 8, stone, { uvScale: 4, pcolor: '#5a6055' });
+    B.box(sx * 24, 0, -44, 1, 7, 10, stone, { uvScale: 4, pcolor: '#5a6055' });
+  }
+  for (const [x, z, h] of [[-8, -30, 2.2], [9, -31, 1.4], [-30, -40, 3.5], [30, -38, 2.6]]) K.block(x, z, 1.4, 1.4, h, stoneDark, { proxy: false });
+  K.pad(-8, -26, 0, 20, -13);
+  K.anchor(0, 18, -46.5); K.anchor(-14, 11, -46); K.anchor(14, 11, -46);
+
+  // ---- WEST: research labs joined by a rooftop route ----
+  const labs = [[-43, -14, 12, 9], [-46, 4, 9, 12], [-41, 22, 12, 9]];
+  for (const [x, z, w, d] of labs) {
+    K.block(x, z, w, d, 8, labMat, { uvScale: [6, 8], pcolor: '#d0d0ca' });
+    B.glow(x, 8.01, z, w - 0.3, 0.04, 0.12, '#c8ff00', 3, { proxy: false });
+    for (const sz of [-1, 1]) B.glow(x, 4.5, z + sz * (d / 2 + 0.03), w * 0.7, 0.5, 0.04, '#bfe4ff', 2.2, { proxy: false });
+    B.box(x - w / 4, 8, z, 1.6, 1.0, 1.2, steel, { proxy: false }); // roof AC units (cover)
+    B.box(x + w / 4, 8, z + 1, 1.2, 0.8, 1.6, steel, { proxy: false });
+  }
+  K.stairs(-27, -16, '-x', 2.6, 8, steel);
+  K.catwalk(-43.5, -9.5, -43.5, -2, 8, 2.6, steel, { legs: 2, railMat: steel });
+  K.catwalk(-43.5, 10, -43.5, 17.5, 8, 2.6, steel, { legs: 2, railMat: steel });
+  B.box(-46, 8, 4, 0.4, 9, 0.4, steel, { proxy: false }); // antenna
+  K.anchor(-46, 19, 4); K.anchor(-41, 13, 22);
+  K.pad(-30, 26, -6, 17, -2);
+  K.boost(-34, 4, 10, true);
+  B.pointLight(0xc8ff00, 55, 20, -38, 10, 4, {});
+
+  // ---- EAST: container yard under a gantry crane ----
+  const schemes = ['white', 'black', 'cobalt', 'lime', 'white', 'white'];
+  let ci = 0;
+  const yard = [[36, -26], [44, -26], [52, -26], [36, -14], [52, -14], [36, 6], [44, 6], [52, 6], [36, 18], [44, 18], [52, 18], [44, -14]];
+  const heights = [2, 1, 3, 1, 2, 3, 1, 2, 1, 3, 2, 1];
+  yard.forEach(([x, z], i) => {
+    for (let l = 0; l < heights[i]; l++) {
+      const sc = schemes[ci++ % schemes.length];
+      B.box(x, l * 2.6, z, 6, 2.6, 2.6, cmat(String(100 + ci * 37 % 900), sc), { radius: 0.06, pcolor: sc === 'white' ? '#d8d8d0' : sc === 'black' ? '#161618' : sc === 'lime' ? '#b8e800' : '#2a2cff' });
+    }
+  });
+  K.stairs(36, -9, '-z', 2, 2.6, steel);
+  for (const [x, z] of [[33.5, -1.6], [33.5, 1.6], [56.5, -1.6], [56.5, 1.6]]) B.box(x, 0, z, 1, 12, 1, steel, { pcolor: '#303338' });
+  K.slab(45, 12.6, 0, 25, 4, lime, { pcolor: '#b8e800' });
+  B.box(45, 12.6, -1.9, 25, 1, 0.1, steel, { collide: false, proxy: false });
+  K.pad(29, 0, 4, 29, 0);
+  K.anchor(45, 18, 0); K.anchor(36, 11, -26); K.anchor(52, 12, 18);
+  K.boost(44, -20, 12, false);
+  B.pointLight(0xe6f0ff, 90, 30, 45, 11.5, 0, {});
+
+  // ---- SOUTH: raised helipad, dropship, fuel farm, blast wall ----
+  K.block(-6, 44, 18, 18, 2.4, stoneDark, { uvScale: 4, pcolor: '#3a3d38' });
+  K.stairs(-6, 32, '+z', 4, 2.4, steel);
+  K.stairs(6, 44, '-x', 3, 2.4, steel);
+  const ring = new THREE.Mesh(new THREE.PlaneGeometry(12, 12), new THREE.MeshStandardMaterial({ map: T.decalTex('ring'), transparent: true, roughness: 0.4, polygonOffset: true, polygonOffsetFactor: -2 }));
+  ring.rotation.x = -Math.PI / 2; ring.position.set(-6, 2.42, 44); B.add(ring);
+  const hull = new THREE.MeshPhysicalMaterial({ color: 0xe9e9e4, roughness: 0.35, metalness: 0.2, clearcoat: 0.6 });
+  B.box(-6, 2.4, 47, 4.4, 3.4, 10, hull, { radius: 0.5, pcolor: '#e0e0dc' });
+  B.box(-6, 4.0, 46, 14, 0.4, 3.5, blackMat, { pcolor: '#141416' });
+  B.box(-6, 4.3, 41.6, 2.6, 1.2, 1.4, new THREE.MeshPhysicalMaterial({ color: 0x07080c, roughness: 0.05, clearcoat: 1 }), { collide: false, proxy: false });
+  for (const sx of [-1, 1]) B.glow(-6 + sx * 6.6, 4.2, 47.4, 0.8, 0.5, 0.6, '#4a5cff', 8, { proxy: false });
+  for (const [x, z] of [[18, 38], [24, 42], [18, 48]]) {
+    const tank = new THREE.Mesh(new THREE.CylinderGeometry(2, 2, 4.5, 20), new THREE.MeshStandardMaterial({ color: 0xdedede, roughness: 0.4, metalness: 0.5 }));
+    tank.position.set(x, 2.25, z); tank.castShadow = true; tank.receiveShadow = true; B.add(tank);
+    B.colliders.push({ minX: x - 1.6, maxX: x + 1.6, minZ: z - 1.6, maxZ: z + 1.6, minY: 0, maxY: 4.5 });
+    B.solids.push({ min: new THREE.Vector3(x - 1.8, 0, z - 1.8), max: new THREE.Vector3(x + 1.8, 4.5, z + 1.8) });
+    B.proxies.push({ min: [x - 1.8, 0, z - 1.8], max: [x + 1.8, 4.5, z + 1.8], color: new THREE.Color(0xdedede), emissive: 0, refl: 0.2 });
+    B.glow(x, 4.5, z, 1.2, 0.04, 1.2, '#c8ff00', 3, { proxy: false });
+  }
+  for (const x of [-34, -20, 14, 30]) B.box(x, 0, 55, 10, 4, 1.2, stone, { uvScale: 4, pcolor: '#5a6055' });
+  K.pad(10, 32, 2, 15, 6);
+  K.anchor(-6, 12, 44); K.anchor(21, 11, 43);
+  B.pointLight(0x3a4cff, 60, 22, -6, 7, 44, {});
+  // landing lights
+  for (const [x, z] of [[-14.6, 35.4], [2.6, 35.4], [-14.6, 52.6], [2.6, 52.6]]) B.glow(x, 2.4, z, 0.5, 0.15, 0.5, '#ff3a2a', 8, { proxy: false });
+
+  // ---- scattered cover through the jungle ----
+  for (const [x, z, w, d, h] of [[-30, -28, 3, 2, 2.6], [28, -46, 2, 3, 3.2], [-52, -40, 4, 2.5, 2], [52, 40, 3, 3, 2.4], [-52, 44, 2.5, 4, 3], [-24, 44, 3, 2, 1.5], [40, -50, 3, 3, 4]]) {
+    K.block(x, z, w, d, h, stoneDark, { radius: 0.4, pcolor: '#3a3d38' });
+  }
+
+  // ---------- jungle (instanced: trunks, canopy blobs, leaf cards) ----------
   const bark = new THREE.MeshStandardMaterial({ map: T.barkTex(), roughness: 0.9 });
-  const canopyMats = [0x1d3a1a, 0x24461d, 0x173016].map((c) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.7, flatShading: true }));
   const leafMat = new THREE.MeshStandardMaterial({ map: T.leafTex(), alphaTest: 0.5, side: THREE.DoubleSide, roughness: 0.6 });
-  const icos = [new THREE.IcosahedronGeometry(1, 0), new THREE.IcosahedronGeometry(1, 1)];
   const trees = [];
-  for (let i = 0; i < 46; i++) {
-    const a = (i / 46) * Math.PI * 2 + Math.random() * 0.2;
-    const r = 30 + Math.random() * 12;
-    trees.push([Math.cos(a) * r, Math.sin(a) * r]);
+  // backdrop ring outside the bounds
+  for (let i = 0; i < 90; i++) {
+    const a = (i / 90) * Math.PI * 2 + Math.random() * 0.05;
+    const r = HALF + 4 + Math.random() * 16;
+    trees.push([Math.cos(a) * r, Math.sin(a) * r, false]);
   }
-  trees.push([-26, 16], [27, 2], [-4, 27], [25, -23], [-27, -24], [13, 26], [-29, 2]);
-  for (const [x, z] of trees) {
-    const h = 9 + Math.random() * 8, tr = 0.3 + Math.random() * 0.35;
-    const inside = Math.abs(x) < HALF && Math.abs(z) < HALF;
-    const trunk = new THREE.Mesh(new THREE.CylinderGeometry(tr * 0.7, tr * 1.3, h, 7), bark);
-    trunk.position.set(x, h / 2, z); trunk.castShadow = true; trunk.receiveShadow = true; B.add(trunk);
+  // groves inside, kept off structures and the compound
+  for (let k = 0; k < 600 && trees.length < 150; k++) {
+    const x = (Math.random() * 2 - 1) * (HALF - 3), z = (Math.random() * 2 - 1) * (HALF - 3);
+    if (Math.abs(x) < 27 && Math.abs(z) < 27) continue;
+    if (insideCollider(B, x, z, 3.5)) continue;
+    if (trees.some(([tx, tz]) => Math.hypot(tx - x, tz - z) < 5)) continue;
+    trees.push([x, z, true]);
+  }
+  const trunkGeo = new THREE.CylinderGeometry(0.7, 1.3, 1, 7); trunkGeo.translate(0, 0.5, 0);
+  const blobGeo = new THREE.IcosahedronGeometry(1, 1);
+  const cardGeo = new THREE.PlaneGeometry(3, 3);
+  const trunksI = new THREE.InstancedMesh(trunkGeo, bark, trees.length);
+  const blobsI = new THREE.InstancedMesh(blobGeo, new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.7, flatShading: true }), trees.length * 4);
+  const cardsI = new THREE.InstancedMesh(cardGeo, leafMat, trees.length * 2);
+  const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), sv = new THREE.Vector3(), pv = new THREE.Vector3(), eu = new THREE.Euler(), col = new THREE.Color();
+  let nb = 0, nc = 0;
+  trees.forEach(([x, z, inside], i) => {
+    const h = 9 + Math.random() * 9, tr = 0.3 + Math.random() * 0.35;
+    m4.compose(pv.set(x, 0, z), q.identity(), sv.set(tr, h, tr)); trunksI.setMatrixAt(i, m4);
     if (inside) {
-      B.colliders.push({ minX: x - tr, maxX: x + tr, minZ: z - tr, maxZ: z + tr });
+      B.colliders.push({ minX: x - tr, maxX: x + tr, minZ: z - tr, maxZ: z + tr, noWall: tr < 0.45 });
       B.solids.push({ min: new THREE.Vector3(x - tr, 0, z - tr), max: new THREE.Vector3(x + tr, h, z + tr) });
-      B.proxies.push({ min: [x - tr, 0, z - tr], max: [x + tr, h, z + tr], color: new THREE.Color(0x2b261f), emissive: 0, refl: 0 });
+      B.proxies.push({ min: [x - 3, h - 2, z - 3], max: [x + 3, h + 2.5, z + 3], color: new THREE.Color(0x1d3a1a), emissive: 0, refl: 0 });
     }
-    const blobs = 3 + Math.floor(Math.random() * 3);
-    for (let k = 0; k < blobs; k++) {
-      const s = 2.2 + Math.random() * 2.6;
-      const m = new THREE.Mesh(icos[k % 2], canopyMats[k % 3]);
-      m.scale.set(s, s * 0.6, s);
-      m.position.set(x + (Math.random() - 0.5) * 4, h - 1 + Math.random() * 3, z + (Math.random() - 0.5) * 4);
-      m.rotation.set(Math.random(), Math.random() * 6, Math.random());
-      m.castShadow = true; B.add(m);
+    for (let k = 0; k < 4; k++) {
+      const sc = 2.2 + Math.random() * 2.6;
+      eu.set(Math.random(), Math.random() * 6, Math.random()); q.setFromEuler(eu);
+      m4.compose(pv.set(x + (Math.random() - 0.5) * 4, h - 1 + Math.random() * 3, z + (Math.random() - 0.5) * 4), q, sv.set(sc, sc * 0.6, sc));
+      blobsI.setMatrixAt(nb, m4);
+      blobsI.setColorAt(nb++, col.setHex([0x1d3a1a, 0x24461d, 0x173016][k % 3]));
     }
-    if (inside) B.proxies.push({ min: [x - 3, h - 2, z - 3], max: [x + 3, h + 2.5, z + 3], color: new THREE.Color(0x1d3a1a), emissive: 0, refl: 0 });
-    // hanging leaf cards
-    for (let k = 0; k < 3; k++) {
-      const p = new THREE.Mesh(new THREE.PlaneGeometry(3, 3), leafMat);
-      p.position.set(x + (Math.random() - 0.5) * 3, h - 2 + Math.random() * 2, z + (Math.random() - 0.5) * 3);
-      p.rotation.set(Math.random() - 0.5, Math.random() * 6, 0);
-      B.add(p);
+    for (let k = 0; k < 2; k++) {
+      eu.set(Math.random() - 0.5, Math.random() * 6, 0); q.setFromEuler(eu);
+      m4.compose(pv.set(x + (Math.random() - 0.5) * 3, h - 2 + Math.random() * 2, z + (Math.random() - 0.5) * 3), q, sv.set(1, 1, 1));
+      cardsI.setMatrixAt(nc++, m4);
     }
-  }
+  });
+  for (const im of [trunksI, blobsI, cardsI]) { im.castShadow = true; im.receiveShadow = true; B.add(im); }
+  cardsI.castShadow = false;
   // undergrowth
-  foliage(B, T.fernTex(), 900, 40, { scale: [0.6, 1.6], avoid: 0.6, clear: [4, 15, 3] });
-  foliage(B, T.fernTex(), 140, 40, { scale: [1.8, 2.8], avoid: 1.5, clear: [0, 10, 9] });
+  foliage(B, T.fernTex(), 2600, HALF + 4, { scale: [0.6, 1.6], avoid: 0.6, clear: [4, 15, 3] });
+  foliage(B, T.fernTex(), 380, HALF + 4, { scale: [1.8, 2.8], avoid: 1.5, clear: [0, 10, 9] });
+  K.anchor(3, 24, -9);
 
   // ---------- drone ----------
   const drone = new THREE.Group();
@@ -148,13 +258,13 @@ export function buildOutpost(renderer) {
   B.add(drone);
   B.rtLights.push({ light: droneLight, range: 10, scale: 1 });
 
-  addBounds(B, HALF);
+  addBounds(B, HALF, 80);
 
   // ---------- sky / sun / env ----------
   const sky = { top: '#203048', horizon: '#6d8297', bottom: '#2b3640' };
   const dome = skyDome(sky.top, sky.horizon, sky.bottom);
   B.add(dome);
-  const sun = addSun(B, 0x9fb8ff, 1.0, new THREE.Vector3(-0.35, -1, -0.45).normalize(), 42);
+  const sun = addSun(B, 0x9fb8ff, 1.0, new THREE.Vector3(-0.35, -1, -0.45).normalize(), 44);
   const env = buildEnv(renderer, sky.top, sky.horizon, '#1a2018', [
     { x: 0, y: 20, z: -30, w: 30, h: 6, color: '#ff8a3a', i: 1.5 },
     { x: 20, y: 8, z: 20, w: 10, h: 10, color: '#c8ff00', i: 0.6 },
@@ -169,7 +279,7 @@ export function buildOutpost(renderer) {
     beacon.intensity = Math.sin(t * 4) > 0.6 ? 70 : 3;
     beaconMesh.material.color.setRGB(0.3, 0.3, Math.sin(t * 4) > 0.6 ? 12 : 1);
     const a = t * 0.18;
-    drone.position.set(Math.cos(a) * 14, 8 + Math.sin(t * 0.7) * 0.6, Math.sin(a) * 10 - 4);
+    drone.position.set(Math.cos(a) * 30, 14 + Math.sin(t * 0.7) * 0.6, Math.sin(a) * 26 - 4);
     drone.rotation.y = -a + Math.PI;
     drone.rotation.z = Math.sin(t * 2) * 0.05;
     lightningT -= dt;
@@ -193,8 +303,9 @@ export function buildOutpost(renderer) {
     half: HALF,
     playerStart: new THREE.Vector3(4, 0, 15),
     playerYaw: 0,
-    spawns: ringSpawns(B, 31, 14),
-    fog: { color: 0x56677a, density: 0.026 },
+    spawns: ringSpawns(B, HALF - 4, 24),
+    fog: { color: 0x56677a, density: 0.017 },
+    pads: K.pads, boosts: K.boosts, anchors: K.anchors,
     sun,
     sunDir: new THREE.Vector3(-0.35, -1, -0.45).normalize(),
     sky,

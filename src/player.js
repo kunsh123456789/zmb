@@ -280,9 +280,9 @@ export class Player {
     const wall = this.grounded ? null : world.wallContact(this.pos.x, this.pos.z, 0.35 + 0.32, this.pos.y);
 
     // ----- launch pads + speed strips -----
-    if (this.pads && this.padCD <= 0 && this.pos.y < 0.5) {
+    if (this.pads && this.padCD <= 0) {
       for (const p of this.pads) {
-        if (Math.hypot(this.pos.x - p.x, this.pos.z - p.z) > p.r) continue;
+        if (Math.abs(this.pos.y - (p.y || 0)) > 0.5 || Math.hypot(this.pos.x - p.x, this.pos.z - p.z) > p.r) continue;
         v.x = p.v.x; v.z = p.v.z; this.vy = p.v.y;
         this.grounded = false; this.pos.y += 0.02; this.coyote = 0; this.jumpCutOK = false;
         this.airJumps = 1; this.wallJumps = MV.wallJumps; this.dashCharges = MV.dashCharges;
@@ -294,7 +294,7 @@ export class Player {
     }
     if (this.boosts) {
       let on = false;
-      if (this.grounded) for (const b of this.boosts) if (this.pos.x > b.minX && this.pos.x < b.maxX && this.pos.z > b.minZ && this.pos.z < b.maxZ) { on = true; break; }
+      if (this.grounded) for (const b of this.boosts) if (Math.abs(this.pos.y - (b.y || 0)) < 0.3 && this.pos.x > b.minX && this.pos.x < b.maxX && this.pos.z > b.minZ && this.pos.z < b.maxZ) { on = true; break; }
       if (on && !this.onBoost) {
         let dx = v.x, dz = v.z, l = Math.hypot(dx, dz);
         if (l < 1) { dx = -sin; dz = -cos; l = 1; }

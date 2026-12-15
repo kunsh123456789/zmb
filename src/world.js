@@ -13,17 +13,17 @@ export class World {
     this.blocked = new Uint8Array(this.n * this.n);
     this.dist = new Int32Array(this.n * this.n).fill(-1);
     this.queue = new Int32Array(this.n * this.n);
-    const pad = 0.35;
-    for (let j = 0; j < this.n; j++) {
-      for (let i = 0; i < this.n; i++) {
-        const x = -this.half + (i + 0.5) * this.cell, z = -this.half + (j + 0.5) * this.cell;
-        for (const c of this.colliders) {
-          if (c.minY !== undefined && c.minY > 1.6) continue;
-          if (x > c.minX - pad && x < c.maxX + pad && z > c.minZ - pad && z < c.maxZ + pad) { this.blocked[j * this.n + i] = 1; break; }
-        }
-      }
+    const pad = 0.35, n = this.n, cs = this.cell, h = this.half;
+    // mark cells per collider (fast on big maps); low props (< 0.5 m) don't block husks
+    for (const c of this.colliders) {
+      if (c.minY !== undefined && c.minY > 1.6) continue;
+      if (c.maxY !== undefined && c.maxY < 0.5) continue;
+      const i0 = Math.max(0, Math.ceil((c.minX - pad + h) / cs - 0.5)), i1 = Math.min(n - 1, Math.floor((c.maxX + pad + h) / cs - 0.5));
+      const j0 = Math.max(0, Math.ceil((c.minZ - pad + h) / cs - 0.5)), j1 = Math.min(n - 1, Math.floor((c.maxZ + pad + h) / cs - 0.5));
+      for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) this.blocked[j * n + i] = 1;
     }
     this.flowTimer = 0;
+    this.spawnPts = null;
   }
 
   cellOf(x, z) {
@@ -161,9 +161,28 @@ export class World {
     const n = this.n, dist = this.dist, q = this.queue, blocked = this.blocked;
     dist.fill(-1);
     let [si, sj] = this.cellOf(px, pz);
+    this.perched = false;
     let head = 0, tail = 0;
     const start = sj * n + si;
-    dist[start] = 0; q[tail++] = start;
+    if (!blocked[start]) { dist[start] = 0; q[tail++] = start; }
+    else {
+      this.perched = true;
+      // player is up on something: seed from every free cell around the base of what they stand on
+      const seen = new Set([start]); const fq = [start];
+      for (let f = 0; f < fq.length && fq.length < 6000; f++) {
+        const c = fq[f], i = c % n, j = (c / n) | 0;
+        for (const k of [i > 0 ? c - 1 : -1, i < n - 1 ? c + 1 : -1, j > 0 ? c - n : -1, j < n - 1 ? c + n : -1]) {
+          if (k < 0 || seen.has(k)) continue;
+          seen.add(k);
+          if (blocked[k]) fq.push(k);
+          else if (dist[k] < 0) { dist[k] = Math.round(Math.hypot(k % n - si, ((k / n) | 0) - sj) * 0.5); q[tail++] = k; }
+        }
+      }
+      // nearest foot first, so husks gather at the side of the building closest to the player
+      const seeds = Array.from(q.subarray(0, tail)).sort((x, y) => dist[x] - dist[y]);
+      for (let k = 0; k < tail; k++) q[k] = seeds[k];
+      this.seedMin = tail ? dist[seeds[0]] : 0;
+    }
     while (head < tail) {
       const c = q[head++];
       const i = c % n, j = (c / n) | 0;
@@ -195,11 +214,33 @@ export class World {
         if (dd < best) { best = dd; bi = ni; bj = nj; }
       }
     }
+    this.flowStuck = bi === i && bj === j;
     const tx = -this.half + (bi + 0.5) * this.cell, tz = -this.half + (bj + 0.5) * this.cell;
     out.set(tx - x, 0, tz - z);
     const l = out.length();
     if (l > 1e-5) out.divideScalar(l);
     return out;
+  }
+
+  // Ground-level points husks can spawn at: free cells, reachable from (x, z), on a 3 m lattice.
+  buildSpawnPoints(x, z) {
+    this.updateFlow(x, z);
+    const out = [], n = this.n, step = Math.round(3 / this.cell);
+    for (let j = 2; j < n - 2; j += step) for (let i = 2; i < n - 2; i += step) {
+      const c = j * n + i;
+      if (this.blocked[c] || this.dist[c] < 0) continue;
+      // keep clear of walls
+      if (this.blocked[c - 1] || this.blocked[c + 1] || this.blocked[c - n] || this.blocked[c + n]) continue;
+      out.push(new THREE.Vector3(-this.half + (i + 0.5) * this.cell, 0, -this.half + (j + 0.5) * this.cell));
+    }
+    this.spawnPts = out;
+    return out;
+  }
+
+  // Flow distance (in cells) at (x, z); -1 when unreachable.
+  flowAt(x, z) {
+    const [i, j] = this.cellOf(x, z);
+    return this.dist[j * this.n + i];
   }
 
   isBlockedAt(x, z) {
