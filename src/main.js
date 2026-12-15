@@ -202,7 +202,7 @@ function toMenu() {
   G.mode = 'waves';
   testHud(false);
   S.active = false; S.cur = null; S.cine = null; S.term = null; S.outro = false;
-  beacon.visible = false;
+  resetStoryWorld();
   ui.setStoryHud(false);
   $('story-val').textContent = S.done ? 'Complete' : S.unlocked > 0 ? `Chapter ${CHAPTERS[S.unlocked].num}` : 'New';
   releaseMouse();
@@ -459,9 +459,10 @@ zombies.onImpact = ({ style, type, head, color }) => {
   if (big) player.fovKick = Math.max(player.fovKick, 3);
   if (style === 'burst') player.dashCharges = Math.min(2, player.dashCharges + 1);
 };
-zombies.onPlayerHit = (z) => {
+zombies.onPlayerHit = (z, dmg, dir) => {
   if (state !== 'playing') return;
-  player.damage(z.def.dmg * (1 + Math.max(0, G.wave - 1) * 0.03), z.pos);
+  player.damage((dmg || z.def.dmg) * (1 + Math.max(0, G.wave - 1) * 0.03), z.pos);
+  if (dir) player.knock(dir.x * 13, 6, dir.z * 13); // a boss charge throws you
   if (G.mode === 'test') { player.hp = Math.max(1, player.hp); player.alive = true; testHurt = 0; }
   sound.hurt();
   dmgFlash = 1;
@@ -472,6 +473,9 @@ zombies.onPlayerHit = (z) => {
 const shotCtx = {
   world: null, zombies, player, aimAssist: true,
   onHit: (z, killed, head) => ui.hitmarker(killed, head),
+  // gunfire is loud: sleeping husks within earshot wake up
+  onShot: () => { zombies.noise.x = player.pos.x; zombies.noise.z = player.pos.z; zombies.noise.t = 0.35; },
+  hitTarget: (ro, rd, maxT, dmg) => hitTarget(ro, rd, maxT, dmg),
 };
 
 function heading() { return ((THREE.MathUtils.radToDeg(-player.yaw) % 360) + 360) % 360; }
@@ -544,12 +548,17 @@ onAnyKey(() => sound.init());
 window.addEventListener('pointerdown', () => { sound.init(); window.focus(); });
 
 // ---------------------------------------------------------------- story
-// SATIETY: chapters from story.js. Objectives drive a trickle of husks (surging during holds),
-// radio lines run in the HUD, terminals and cutscenes take over the screen between beats.
+// SATIETY: chapters from story.js. Each step is a beat: reach, hold, clear, collect, destroy, boss,
+// escape or a mid-chapter cutscene. A director trickles husks in (or surges), ambushes rise at set
+// spots, sleepers stand at dispensers until disturbed. Radio lines run in the HUD, terminals and
+// cutscenes take over the screen between beats.
 const S = {
-  ch: 0, step: -1, cur: null, active: false, holdT: 0, midI: 0, trickleT: 0, clearQ: [], clearT: 0,
+  ch: 0, step: -1, cur: null, active: false, holdT: 0, midI: 0, waveI: 0, trickleT: 0, clearQ: [], clearT: 0,
   cp: null, prints: 25, cnt: {}, lastYaw: 0, lastPos: new THREE.Vector3(), hooked: false, shots: 0,
-  cine: null, term: null, next: 0, outroT: -1, inZone: false, startCredits: 0,
+  cine: null, term: null, next: 0, outroT: -1, inZone: false,
+  pend: [], sleepers: [], got: new Set(), cores: [], targets: [], callT: 0, boss: null, bossT: 0, timer: 0,
+  mark: null, markT: 0, purge: 0, purgeK: 0, sirenT: 0, logMeshes: [],
+  logs: new Set(store.get('nullwave.logs', [])),
   unlocked: store.get('nullwave.story', 0), done: store.get('nullwave.storyDone', false),
 };
 const storyNav = new ListNav($('story-items'), (li) => storyPick(+li.dataset.ch));
@@ -570,6 +579,17 @@ diamond.position.y = 1.6;
 beacon.add(beam, zone, zoneFill, diamond);
 beacon.visible = false;
 scene.add(beacon);
+
+// data cores (collect) and hidden logs: small glowing props with a thin column so you can spot them
+const coreGeo = new THREE.OctahedronGeometry(0.26, 0);
+const coreMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(2.6, 3.4, 0.4), toneMapped: false });
+const shellGeo = new THREE.OctahedronGeometry(0.42, 0);
+const shellMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(0.9, 1.3, 0.1), wireframe: true, toneMapped: false });
+const colGeo = new THREE.CylinderGeometry(0.04, 0.04, 7, 6, 1, true).translate(0, 3.5, 0);
+const coreColMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(1.2, 1.8, 0.1), transparent: true, opacity: 0.5, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false });
+const logColMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(2.2, 0.15, 0.8), transparent: true, opacity: 0.35, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false });
+const logHaloMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(3, 0.2, 1.1), transparent: true, opacity: 0.6, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false, side: THREE.DoubleSide });
+const haloGeo = new THREE.RingGeometry(0.42, 0.5, 32);
 
 function chapter() { return CHAPTERS[S.ch]; }
 function printTag() { return printName(S.prints); }
@@ -594,18 +614,20 @@ function openStory() {
   storyNav.set(Math.min(S.unlocked, CHAPTERS.length - 1));
 }
 
+// credits you start a chapter with when picking it from the select screen (what you'd have earned)
+const CH_CREDITS = [0, 0, 1800, 3800, 6200, 8800];
 function storyPick(k) {
   if (k > S.unlocked) { sound.deny(); ui.notice('Finish the chapter before it first'); return; }
   sound.blip(true);
   ui.show('story', false);
-  // a fresh run state; starting past chapter 0 hands you requisition credits and opens the shop first
+  // a fresh run state; starting past chapter 1 hands you requisition credits and opens the shop first
   G.mode = 'story';
   testHud(false);
   arsenal.reset();
   Object.assign(G, { wave: 1, credits: 0, kills: 0, heads: 0, earned: 0, levels: {}, spawnQ: [], phase: 'story' });
   S.prints = 25;
   S.fromCh = false;
-  const credits = [0, 0, 1600, 3400, 5600][k] || 0;
+  const credits = CH_CREDITS[k] || 0;
   if (credits > 0) {
     G.credits = credits;
     for (const w of CHAPTERS[k - 1].give) arsenal.owned[w] = true;
@@ -613,6 +635,17 @@ function storyPick(k) {
     S.next = k;
     openShop();
   } else beginChapter(k);
+}
+
+// everything a chapter leaves lying around: pending spawns, props, dispenser damage, the boss, the purge
+function resetStoryWorld() {
+  S.pend.length = 0; S.sleepers.length = 0;
+  S.targets = []; S.boss = null; S.bossT = 0; S.mark = null;
+  S.purge = 0; setPurge(0);
+  clearCores(); clearLogs();
+  ui.bossBar(null); ui.timer(null);
+  beacon.visible = false;
+  if (map) for (const d of map.dispensers || []) { d.scr.visible = true; d.scrMat.color.setScalar(1.6); d.top.material.color.copy(d.topCol); }
 }
 
 function beginChapter(k) {
@@ -624,6 +657,7 @@ function beginChapter(k) {
     G.phase = 'story';
     G.wave = ch.diff;
     zombies.clear(); clearPickups(); fx.clear();
+    resetStoryWorld();
     player.reset(map.playerStart, map.playerYaw);
     applyLevels();
     for (const w of ch.give) if (!arsenal.owned[w]) { arsenal.owned[w] = true; }
@@ -634,57 +668,115 @@ function beginChapter(k) {
     world.updateFlow(player.pos.x, player.pos.z);
     S.cp = [map.playerStart.x, map.playerStart.z];
     S.active = false; S.cur = null; S.outro = false;
-    beacon.visible = false;
     ui.clearRadio();
+    makeLogs(ch);
+    // the first step's sleepers are already standing there when the intro cuts to them
+    const st0 = ch.steps[0];
+    if (st0 && st0.sleepers) {
+      for (const sl of st0.sleepers) spawnSleepers(sl);
+      zombies.update(0.016, t, { pos: new THREE.Vector3(1e4, 0, 1e4), alive: false }, world, null); // strike the waiting pose
+    }
     playCine(ch, ch.intro, () => {
-      ui.only('hud');
-      ui.setStoryHud(true, printTag());
-      state = 'playing';
-      grabMouse();
-      arsenal.root.visible = true;
+      resumePlay();
       ui.banner(`Chapter ${ch.num}`, ch.title, k % 2 === 1, 3);
       sound.waveStart();
       const newGun = ch.give[ch.give.length - 1];
       if (k > 1 && newGun !== 'rifle') ui.notice(`${WEAPONS.find((w) => w.id === newGun).name} issued`, 3);
       S.active = true;
       S.trickleT = 5;
-      storyStep(0);
+      storyStep(0, false, true);
     });
   });
 }
 
-function storyStep(i, quiet = false) {
+function resumePlay() {
+  ui.only('hud');
+  ui.setStoryHud(true, printTag());
+  state = 'playing';
+  grabMouse();
+  arsenal.root.visible = true;
+}
+
+function stepHead(i = S.step) { const ch = chapter(); return `${ch.num} // ${ch.title}  ·  ${i + 1}/${ch.steps.length}`; }
+function stepLabel(st) {
+  let n = 0, total = 0;
+  if (st.k === 'collect') { n = S.got.size; total = st.items.length; }
+  if (st.k === 'destroy') { n = S.targets.filter((T) => T.dead).length; total = S.targets.length; }
+  return st.label.replace('{n}', n).replace('{total}', total);
+}
+
+// quiet: a respawn into the same step (no radio, keep what was already collected / destroyed)
+// keepSleepers: beginChapter already stood them up for the intro
+function storyStep(i, quiet = false, keepSleepers = false) {
   const ch = chapter();
   S.step = i;
   S.cur = ch.steps[i] || null;
-  S.holdT = 0; S.midI = 0; S.cnt = {}; S.shots = arsenal.shotN; S.hooked = !!player.hook;
+  S.holdT = 0; S.midI = 0; S.waveI = 0; S.cnt = {}; S.shots = arsenal.shotN; S.hooked = !!player.hook;
   S.lastYaw = player.yaw; S.lastPos.copy(player.pos);
   const st = S.cur;
+  clearCores();
+  ui.timer(null);
+  if (!st || st.k !== 'boss') ui.bossBar(null);
+  S.purge = st && st.k === 'escape' ? 1 : 0;
   if (!st) { chapterDone(); return; }
   if (st.cp) S.cp = st.cp;
+  if (st.k === 'cine') {
+    S.active = false;
+    beacon.visible = false;
+    playCine(ch, st.pages, () => { resumePlay(); S.active = true; storyStep(i + 1); });
+    return;
+  }
   if (st.k === 'clear') { S.clearQ = st.spawn.slice(); S.clearT = 1.2; }
   if (st.dummies) {
     for (const p of map.dummies || []) { const z = zombies.spawn('walker', p, 0.6, 0.0001); z.yaw = Math.PI; }
   }
-  if (!quiet && st.radio) for (const [who, text] of st.radio) ui.radio(who, text);
-  if (st.at) {
-    beacon.position.set(st.at[0], st.at[1], st.at[2]);
-    const r = st.k === 'hold' ? st.r : st.r || 2.2;
-    zone.scale.setScalar(r); zoneFill.scale.setScalar(r);
-    zoneFill.visible = st.k === 'hold';
-    beacon.visible = true;
-  } else beacon.visible = false;
-  if (map.setAlarm) map.setAlarm(st.k === 'hold' || st.k === 'clear');
-  ui.objective(`${ch.num} // ${ch.title}  ·  ${i + 1}/${ch.steps.length}`, st.label, st.keys || '', true);
+  if (st.sleepers && !keepSleepers) { S.sleepers.length = 0; for (const sl of st.sleepers) spawnSleepers(sl); }
+  if (st.ambush) for (const a of st.ambush) ambush(a);
+  if (st.k === 'collect') { if (!quiet) S.got = new Set(); makeCores(st); }
+  if (st.k === 'destroy') {
+    if (!quiet || !S.targets.length) {
+      S.targets = st.targets.map((idx) => ({ d: map.dispensers[idx], hp: st.hp, max: st.hp, dead: false, flash: 0 })).filter((T) => T.d);
+    }
+    S.callT = 1;
+  } else S.targets = [];
+  if (st.k === 'boss') startBoss(st, quiet);
+  if (st.k === 'escape') S.timer = st.time;
+  if (!quiet && st.radio && st.k !== 'boss') for (const [who, text] of st.radio) ui.radio(who, text);
+  updateMark();
+  if (map.setAlarm) map.setAlarm(['hold', 'clear', 'boss', 'escape', 'destroy'].includes(st.k));
+  ui.objective(stepHead(i), stepLabel(st), st.keys || '', true);
   ui.objProgress(st.k === 'hold' || st.k === 'do' ? 0 : null);
+}
+
+// where the beacon and marker point: the step's spot, or the nearest core / feeder still standing
+function updateMark() {
+  const st = S.cur;
+  let m = null;
+  if (st) {
+    if (st.k === 'collect') {
+      let bd = 1e9;
+      for (const c of S.cores) { const d = Math.hypot(c.at[0] - player.pos.x, c.at[2] - player.pos.z) + Math.abs(c.at[1] - player.pos.y) * 2; if (d < bd) { bd = d; m = { at: c.at, r: 1.2, fill: false }; } }
+    } else if (st.k === 'destroy') {
+      let bd = 1e9;
+      for (const T of S.targets) { if (T.dead) continue; const d = Math.hypot(T.d.x - player.pos.x, T.d.z - player.pos.z); if (d < bd) { bd = d; m = { at: [T.d.x, 0, T.d.z], r: 1.6, fill: false, tall: 2.6 }; } }
+    } else if (st.k === 'boss') m = null;
+    else if (st.at) m = { at: st.at, r: st.k === 'hold' || st.k === 'escape' ? st.r : st.r || 2.2, fill: st.k === 'hold' || st.k === 'escape' };
+  }
+  S.mark = m;
+  if (!m) { beacon.visible = false; return; }
+  beacon.position.set(m.at[0], m.at[1], m.at[2]);
+  zone.scale.setScalar(m.r); zoneFill.scale.setScalar(m.r);
+  zoneFill.visible = m.fill;
+  diamond.position.y = m.tall ? m.tall + 0.8 : 1.6;
+  beacon.visible = true;
 }
 
 function stepDone() {
   const st = S.cur;
   if (!st) return;
-  if (st.at && st.at[1] < 0.5 && st.k !== 'do') S.cp = [st.at[0], st.at[2]];
+  if (st.at && st.at[1] < 0.5 && st.k !== 'do' && st.k !== 'boss') S.cp = [st.at[0], st.at[2]];
   sound.objective();
-  if (st.at) fx.ring(_p.set(st.at[0], st.at[1] + 0.1, st.at[2]), [2.4, 3.2, 0.3], (st.r || 2.2) * 1.6, 0.6);
+  if (S.mark) fx.ring(_p.set(S.mark.at[0], S.mark.at[1] + 0.1, S.mark.at[2]), [2.4, 3.2, 0.3], S.mark.r * 1.6, 0.6);
   S.cur = null;
   const next = () => {
     ui.radioQ.length = 0; // drop lines still waiting from the last beat; the one playing finishes
@@ -698,15 +790,18 @@ function chapterDone() {
   const ch = chapter();
   S.active = false; S.cur = null;
   beacon.visible = false;
+  ui.timer(null); ui.bossBar(null);
   if (map.setAlarm) map.setAlarm(false);
   ui.objective(`${ch.num} // ${ch.title}`, 'Chapter complete', '');
   ui.objProgress(null);
-  const bonus = ch.tutorial ? 300 : 600 + S.ch * 300;
+  const bonus = ch.tutorial ? 300 : 800 + S.ch * 300;
   G.credits += bonus; G.earned += bonus;
   G.bonus = bonus;
   if (S.ch + 1 > S.unlocked) { S.unlocked = Math.min(CHAPTERS.length - 1, S.ch + 1); store.set('nullwave.story', S.unlocked); }
   if (S.ch === CHAPTERS.length - 1) { S.done = true; store.set('nullwave.storyDone', true); }
-  ui.banner('Chapter complete', `${ch.title}  //  +${bonus} credits`, true, 2.6);
+  const nl = (ch.logs || []).length;
+  const found = (ch.logs || []).filter((L) => S.logs.has(L.id)).length;
+  ui.banner('Chapter complete', `${ch.title}  //  +${bonus} credits${nl ? `  //  logs ${found}/${nl}` : ''}`, true, 2.6);
   sound.waveClear();
   S.outroT = 3.2; S.outro = true;
 }
@@ -714,11 +809,13 @@ function chapterDone() {
 function outroPages(ch) {
   if (S.ch !== CHAPTERS.length - 1) return ch.outro;
   const shells = S.prints - 24;
-  return [...ch.outro, { black: true, text: `END OF CAMPAIGN\nSHELLS PRINTED: ${shells}\nHUSKS RECLAIMED: ${G.kills}  /  HEADSHOTS: ${G.heads}` }];
+  const all = CHAPTERS.reduce((n, c) => n + (c.logs || []).length, 0);
+  return [...ch.outro, { black: true, text: `END OF CAMPAIGN\nSHELLS PRINTED: ${shells}\nHUSKS RECLAIMED: ${G.kills}  /  HEADSHOTS: ${G.heads}\nLOGS RECOVERED: ${S.logs.size} / ${all}` }];
 }
 
 function afterOutro() {
   const k = S.ch;
+  resetStoryWorld();
   if (k === CHAPTERS.length - 1) { toMenu(); ui.notice('Campaign complete. Endless mode is always open.', 4); return; }
   if (chapter().tutorial) { beginChapter(k + 1); return; }
   S.next = k + 1;
@@ -758,9 +855,50 @@ function countActs(dt) {
   if (arsenal.reloading) c.reload = 1;
 }
 
+// ---------- spawning ----------
+function roster() { return waveRoster(chapter().diff); }
 function spawnStory(type) {
-  const r = waveRoster(chapter().diff);
+  const r = roster();
   return zombies.spawn(type, pickSpawn(), r.hpScale, r.speedScale);
+}
+// a walkable spot near (x, z): ground level unless y says otherwise
+const _sp = new THREE.Vector3();
+function spotNear(x, z, spread = 2.5, y = 0) {
+  for (let k = 0; k < 14; k++) {
+    const a = Math.random() * Math.PI * 2, r = k ? Math.sqrt(Math.random()) * spread : 0;
+    const px = x + Math.cos(a) * r, pz = z + Math.sin(a) * r;
+    if (y < 0.5 && world.isBlockedAt(px, pz)) continue;
+    const g = world.groundAt(px, pz, 0.3, y + 0.6);
+    if (Math.abs(g - y) > 0.8) continue;
+    return _sp.set(px, g, pz);
+  }
+  return null;
+}
+function spawnAt(type, x, z, spread, y = 0, opts) {
+  const p = spotNear(x, z, spread, y);
+  const r = roster();
+  return zombies.spawn(type, p ? p.clone() : pickSpawn(), r.hpScale, r.speedScale, opts);
+}
+// husks rising out of the ground at a set spot, one after another
+function ambush(a) {
+  a.types.forEach((type, i) => S.pend.push({ t: (a.delay || 0) + i * 0.32 + Math.random() * 0.2, type, x: a.at[0], z: a.at[1], y: a.y || 0, spread: a.spread || 2.5 }));
+}
+// rows of husks standing at a dispenser, heads bowed, waiting to be fed
+function spawnSleepers(sl) {
+  const d = (map.dispensers || [])[sl.disp];
+  if (!d) return;
+  const fx_ = Math.round(Math.sin(d.rot)), fz = Math.round(Math.cos(d.rot));
+  const half = Math.abs(fx_) ? 0.65 : 0.45;
+  const r = roster();
+  for (let i = 0; i < sl.n; i++) {
+    const row = Math.floor(i / 4), col = i % 4;
+    const out = half + 1.1 + row * 1.15 + Math.random() * 0.3;
+    const side = (col - 1.5) * 1.1 + (row % 2 ? 0.5 : 0) + (Math.random() - 0.5) * 0.3;
+    const x = d.x + fx_ * out + fz * side, z = d.z + fz * out - fx_ * side;
+    if (world.isBlockedAt(x, z)) continue;
+    const zz = zombies.spawn(pickMix(sl.mix || { walker: 1 }), new THREE.Vector3(x, 0, z), r.hpScale, r.speedScale, { dormant: { r: sl.r || 7, face: [d.x, d.z] }, quiet: true });
+    S.sleepers.push(zz);
+  }
 }
 function pickMix(mix) {
   let sum = 0;
@@ -770,28 +908,245 @@ function pickMix(mix) {
   return 'walker';
 }
 
+// ---------- collect: data cores ----------
+function makeCores(st) {
+  clearCores();
+  st.items.forEach((it, i) => {
+    if (S.got.has(i)) return;
+    const g = new THREE.Group();
+    const core = new THREE.Mesh(coreGeo, coreMat);
+    const shell = new THREE.Mesh(shellGeo, shellMat);
+    const col = new THREE.Mesh(colGeo, coreColMat);
+    core.position.y = shell.position.y = 1.15;
+    g.add(core, shell, col);
+    g.position.set(it.at[0], it.at[1], it.at[2]);
+    scene.add(g);
+    S.cores.push({ i, g, core, shell, at: it.at });
+  });
+}
+function clearCores() { for (const c of S.cores) scene.remove(c.g); S.cores.length = 0; }
+function takeCore(st, c) {
+  const it = st.items[c.i];
+  S.got.add(c.i);
+  scene.remove(c.g);
+  S.cores.splice(S.cores.indexOf(c), 1);
+  fx.burst(_p.set(c.at[0], c.at[1] + 1.15, c.at[2]), 40, [2.4, 3.2, 0.3], { speed: 4, life: 0.5, size: 0.05, gravity: 0 });
+  fx.ring(_p.set(c.at[0], c.at[1] + 0.1, c.at[2]), [2.4, 3.2, 0.3], 3, 0.5);
+  sound.pickup();
+  ui.objective(stepHead(), stepLabel(st), '', true);
+  updateMark();
+  const after = () => {
+    if (it.radio) for (const [who, text] of it.radio) ui.radio(who, text);
+    if (it.ambush) for (const a of it.ambush) ambush(a);
+    if (S.got.size >= st.items.length && S.cur === st) stepDone();
+  };
+  if (it.term) openTerm(it.term, after); else after();
+}
+
+// ---------- hidden logs ----------
+let logPackMat = null;
+function makeLogs(ch) {
+  clearLogs();
+  if (!logPackMat) logPackMat = new THREE.MeshStandardMaterial({ map: rationTex(), emissive: 0xff1f7a, emissiveIntensity: 0.9, roughness: 0.3 });
+  for (const L of ch.logs || []) {
+    if (S.logs.has(L.id)) continue;
+    const g = new THREE.Group();
+    const pack = new THREE.Mesh(packGeo, logPackMat);
+    pack.position.y = 0.95;
+    const halo = new THREE.Mesh(haloGeo, logHaloMat);
+    halo.rotation.x = -Math.PI / 2; halo.position.y = 0.05;
+    const col = new THREE.Mesh(colGeo, logColMat);
+    col.scale.y = 0.45;
+    g.add(pack, halo, col);
+    g.position.set(L.at[0], L.at[1], L.at[2]);
+    scene.add(g);
+    S.logMeshes.push({ g, pack, L });
+  }
+}
+function clearLogs() { for (const l of S.logMeshes) scene.remove(l.g); S.logMeshes.length = 0; }
+function updateLogs(dt) {
+  for (let i = S.logMeshes.length - 1; i >= 0; i--) {
+    const l = S.logMeshes[i];
+    l.pack.rotation.y += dt * 1.6;
+    l.pack.position.y = 0.95 + Math.sin(t * 2.2 + i) * 0.08;
+    const d = Math.hypot(l.L.at[0] - player.pos.x, l.L.at[2] - player.pos.z);
+    if (d < 1.5 && Math.abs(player.pos.y - l.L.at[1]) < 1.6) {
+      scene.remove(l.g);
+      S.logMeshes.splice(i, 1);
+      S.logs.add(l.L.id);
+      store.set('nullwave.logs', [...S.logs]);
+      const all = chapter().logs || [];
+      ui.notice(`Log recovered  ${all.filter((L) => S.logs.has(L.id)).length}/${all.length}`, 2.4);
+      ui.radio(l.L.who, l.L.text);
+      sound.pickup();
+      fx.burst(_p.set(l.L.at[0], l.L.at[1] + 0.95, l.L.at[2]), 30, [4, 0.3, 1.4], { speed: 3, size: 0.05, life: 0.5 });
+    }
+  }
+}
+
+// ---------- destroy: feeders ----------
+const _tc = new THREE.Vector3(), _tp = new THREE.Vector3();
+function hitTarget(ro, rd, maxT, dmg) {
+  if (!S.targets.length) return null;
+  let best = null, bt = maxT;
+  for (const T of S.targets) {
+    if (T.dead) continue;
+    _tc.set(T.d.x, 1.3, T.d.z).sub(ro);
+    const b = _tc.dot(rd), c2 = _tc.lengthSq() - b * b, r2 = 0.95 * 0.95;
+    if (c2 > r2) continue;
+    const tt = b - Math.sqrt(r2 - c2);
+    if (tt > 0 && tt < bt) { bt = tt; best = T; }
+  }
+  if (!best) return null;
+  hurtTarget(best, dmg, _tp.copy(ro).addScaledVector(rd, bt));
+  return bt;
+}
+function hurtTarget(T, dmg, at) {
+  T.hp -= dmg;
+  T.flash = 0.1;
+  fx.burst(at, 7, [4, 0.4, 1.6], { speed: 5, life: 0.25, size: 0.03, gravity: -10 });
+  sound.impact(at);
+  ui.hitmarker(T.hp <= 0, false);
+  if (T.hp > 0) return;
+  T.dead = true;
+  const d = T.d;
+  d.scr.visible = false;
+  d.top.material.color.setRGB(0.12, 0.02, 0.05);
+  _p.set(d.x, 1.4, d.z);
+  fx.burst(_p, 90, [4, 0.35, 1.5], { speed: 9, up: 3, life: 0.9, size: 0.07, gravity: -9 });
+  fx.burst(_p, 40, [3, 3, 2.8], { speed: 6, life: 0.4, size: 0.05, gravity: 0 });
+  fx.ring(_p.setY(0.1), [4, 0.4, 1.6], 6, 0.6);
+  sound.explode(_p);
+  const near = Math.hypot(player.pos.x - d.x, player.pos.z - d.z);
+  player.shake = Math.min(1, player.shake + Math.max(0.15, 0.7 - near * 0.03));
+  kick = Math.min(1, kick + 0.5); kickCol.setRGB(4, 0.3, 1.4);
+  // the blast knocks over whatever was feeding at it
+  for (const z of zombies.list) if (!z.dead && Math.hypot(z.pos.x - d.x, z.pos.z - d.z) < 4) blastHusk(z, d.x, d.z, 400);
+  const left = S.targets.filter((x) => !x.dead).length;
+  ui.notice(left ? `Feeder destroyed  //  ${left} left` : 'Feeding tone silenced', 2);
+  if (S.cur) ui.objective(stepHead(), stepLabel(S.cur), '', true);
+  updateMark();
+}
+
+function blastHusk(z, x, zz, amt) {
+  const dir = new THREE.Vector3(z.pos.x - x, 0.4, z.pos.z - zz).normalize();
+  zombies.damage(z, amt, false, dir, z.torsoPos.clone(), { weapon: 'slam' });
+}
+
+// ---------- boss ----------
+function startBoss(st, quiet) {
+  const at = new THREE.Vector3(st.at[0], 0, st.at[2]);
+  const z = zombies.spawn('brute', at, 1, 1, { boss: st.boss, standing: true, quiet: true });
+  // face the player, or the camera if there's an intro
+  const look = !quiet && st.intro ? (st.intro.find((pg) => pg.who && pg.cam) || st.intro[0]).cam : [player.pos.x, 0, player.pos.z];
+  z.yaw = Math.atan2(look[0] - at.x, look[2] - at.z);
+  z.model.root.rotation.y = z.yaw;
+  z.boss.cd = 2.5;
+  S.boss = z; S.bossT = 0;
+  ui.bossBar(st.boss.name, st.boss.sub);
+  ui.bossHp(1);
+  const go = () => {
+    fx.burst(_p.set(at.x, 0.3, at.z), 120, [0.6, 0.55, 0.5], { speed: 9, up: 1.5, life: 1, size: 0.08, gravity: -8 });
+    fx.ring(_p.set(at.x, 0.1, at.z), [4, 1.6, 0.3], 9, 0.7);
+    sound.bossRoar(z.headPos);
+    player.shake = Math.min(1, player.shake + 0.6);
+    if (!quiet && st.radio) for (const [who, text] of st.radio) ui.radio(who, text);
+  };
+  if (quiet || !st.intro) { go(); return; }
+  S.active = false;
+  fx.burst(_p.set(at.x, 0.3, at.z), 90, [0.6, 0.55, 0.5], { speed: 7, up: 2, life: 1.2, size: 0.08, gravity: -6 });
+  playCine(chapter(), st.intro, () => { resumePlay(); S.active = true; go(); });
+}
+
+zombies.onBoss = (ev, z) => {
+  if (G.mode !== 'story' || !S.cur || S.cur.k !== 'boss') return;
+  const st = S.cur;
+  const d = Math.hypot(player.pos.x - z.pos.x, player.pos.z - z.pos.z);
+  if (ev === 'windup') { ui.bossCue('JUMP', true); }
+  else if (ev === 'aim') { ui.bossCue('DODGE', false); }
+  else if (ev === 'slam') {
+    sound.slam(10);
+    player.shake = Math.min(1, player.shake + Math.max(0.2, 0.9 - d * 0.04));
+  } else if (ev === 'charge') { sound.bossRoar(z.headPos, 1.4); }
+  else if (ev === 'stun') {
+    ui.bossCue('STUNNED  //  HIT IT', false, 2.2);
+    player.shake = Math.min(1, player.shake + 0.4);
+  } else if (ev === 'roar') {
+    sound.bossRoar(z.headPos);
+    if (st.roar) for (const [who, text] of st.roar) ui.radio(who, text);
+    if (st.adds) st.adds.forEach((type, i) => S.pend.push({ t: 0.6 + i * 0.35, type, x: z.pos.x, z: z.pos.z, y: 0, spread: 7 }));
+  } else if (ev === 'phase2') {
+    if (st.phase2) for (const [who, text] of st.phase2) ui.radio(who, text);
+    kick = Math.min(1, kick + 0.6); kickCol.setRGB(4, 1.4, 0.3);
+  }
+};
+// a shockwave caught you on the ground: big hit, thrown back and up
+zombies.onShock = (s) => {
+  if (state !== 'playing') return;
+  player.damage(s.dmg, { x: s.x, z: s.z });
+  const dx = player.pos.x - s.x, dz = player.pos.z - s.z, l = Math.hypot(dx, dz) || 1;
+  player.knock(dx / l * 9, 6.5, dz / l * 9);
+  sound.hurt();
+  dmgFlash = 1;
+  const bearing = THREE.MathUtils.radToDeg(Math.atan2(s.x - player.pos.x, -(s.z - player.pos.z)));
+  ui.hurt(bearing - heading());
+  if (!player.alive) gameOver();
+};
+
+// ---------- escape: the purge ----------
+const _fogBase = new THREE.Color(), _fogRed = new THREE.Color(0.42, 0.05, 0.04);
+function setPurge(k) {
+  if (!map || !scene.fog) return;
+  _fogBase.set(map.fog.color);
+  if (k > 0.001) _fogBase.lerp(_fogRed, k * (0.75 + Math.sin(t * 5) * 0.25));
+  scene.fog.color.copy(_fogBase);
+  pipe.u.uFogColor.value.copy(_fogBase);
+}
+function purgeTick(dt) {
+  if (S.purge === 0 && S.purgeK === 0) return;
+  S.purgeK += Math.sign(S.purge - S.purgeK) * Math.min(Math.abs(S.purge - S.purgeK), dt * 0.8);
+  setPurge(S.purgeK);
+  if (S.purge > 0) {
+    if (Math.random() < dt * 0.5 && map.onLightning) map.onLightning();
+    S.sirenT -= dt;
+    if (S.sirenT <= 0) { S.sirenT = 2.2; sound.siren(); }
+  }
+}
+
 function updateStory(dt) {
+  purgeTick(dt);
   if (S.outro) {
     S.outroT -= dt;
     // let the last radio line finish, but never hold the outro for long
     if (S.outroT < 0 && (!ui.radioBusy() || S.outroT < -6)) { S.outro = false; ui.clearRadio(); const ch = chapter(); playCine(ch, outroPages(ch), afterOutro); }
     return;
   }
+  updateLogs(dt);
   const st = S.cur;
   if (!S.active || !st) return;
   const ch = chapter();
-  // director: a trickle that surges during holds
-  const sg = st.k === 'hold' && st.surge;
-  const cap = sg ? sg.cap : ch.cap, every = sg ? sg.every : ch.every;
+  // queued ambush spawns
+  for (let i = S.pend.length - 1; i >= 0; i--) {
+    const p = S.pend[i];
+    p.t -= dt;
+    if (p.t <= 0) { S.pend.splice(i, 1); spawnAt(p.type, p.x, p.z, p.spread, p.y); }
+  }
+  // director: the step's trickle, or its surge
+  const sg = st.surge;
+  const cap = sg ? sg.cap : st.cap ?? (st.k === 'boss' ? 0 : ch.cap);
+  const every = sg ? sg.every : st.every ?? ch.every;
   S.trickleT -= dt;
   if (st.k !== 'clear' && cap > 0 && S.trickleT <= 0 && zombies.aliveCount < cap) {
     S.trickleT = every * (0.6 + Math.random() * 0.8);
-    spawnStory(pickMix(sg ? sg.mix : ch.mix));
+    spawnStory(pickMix(sg ? sg.mix : st.mix || ch.mix));
   }
+  S.markT -= dt;
+  if (S.markT <= 0 && (st.k === 'collect' || st.k === 'destroy')) { S.markT = 0.5; updateMark(); }
+
   if (st.k === 'clear') {
     S.clearT -= dt;
     if (S.clearQ.length && S.clearT <= 0) { S.clearT = 0.45; spawnStory(S.clearQ.shift()); }
-    if (!S.clearQ.length && zombies.aliveCount === 0 && S.clearT < 0) stepDone();
+    if (!S.clearQ.length && !S.pend.length && zombies.aliveCount === 0 && S.clearT < 0) stepDone();
     return;
   }
   if (st.k === 'do') {
@@ -807,27 +1162,98 @@ function updateStory(dt) {
     if (v >= st.n) stepDone();
     return;
   }
+  if (st.k === 'collect') {
+    for (const c of S.cores) {
+      c.core.rotation.y += dt * 2; c.shell.rotation.y -= dt * 1.2; c.shell.rotation.x += dt * 0.7;
+      c.core.position.y = c.shell.position.y = 1.15 + Math.sin(t * 2.4 + c.i) * 0.1;
+    }
+    for (const c of S.cores) {
+      const d = Math.hypot(c.at[0] - player.pos.x, c.at[2] - player.pos.z);
+      if (d < 1.8 && player.pos.y - c.at[1] > -1 && player.pos.y - c.at[1] < 2.6) { takeCore(st, c); break; }
+    }
+    return;
+  }
+  if (st.k === 'destroy') {
+    for (const T of S.targets) {
+      if (T.dead) continue;
+      T.flash = Math.max(0, T.flash - dt);
+      T.d.scrMat.color.setScalar(T.flash > 0 ? 4 : 1.4 + Math.sin(t * 9 + T.d.x) * 0.3);
+    }
+    S.callT -= dt;
+    if (S.callT <= 0) {
+      S.callT = st.call.every;
+      for (const T of S.targets) {
+        if (T.dead || zombies.aliveCount >= st.call.max) continue;
+        // they climb out of the ground at the feeder's feet, lit pink by its screen
+        const z = spawnAt(pickMix(st.call.mix), T.d.front[0], T.d.front[1], 2.2, 0, { quiet: true });
+        fx.burst(_p.set(z.pos.x, 0.2, z.pos.z), 24, [4, 0.3, 1.4], { speed: 3, up: 2, life: 0.7, size: 0.05 });
+        sound.groan(z.pos, 0.8);
+      }
+    }
+    if (S.targets.every((T) => T.dead)) stepDone();
+    return;
+  }
+  if (st.k === 'boss') {
+    const z = S.boss;
+    if (z) {
+      ui.bossHp(Math.max(0, z.hp / z.maxHp));
+      if (z.dead) {
+        S.boss = null; S.bossT = 2.2;
+        hitstop = Math.max(hitstop, 0.25);
+        player.shake = 1;
+        sound.bossRoar(z.headPos, 0.6);
+        ui.bossCue(`${st.boss.name.split(' ').pop()} DOWN`, false, 2);
+        // the cohort drops with him
+        for (const o of zombies.list) if (!o.dead && o !== z) blastHusk(o, z.pos.x, z.pos.z, 999);
+      }
+    } else if (S.bossT > 0) {
+      S.bossT -= dt;
+      if (S.bossT <= 0) { ui.bossBar(null); stepDone(); }
+    }
+    return;
+  }
   const dx = player.pos.x - st.at[0], dz = player.pos.z - st.at[2], dy = player.pos.y - st.at[1];
-  const r = st.k === 'hold' ? st.r : st.r || 2.2;
+  const r = S.mark ? S.mark.r : st.r || 2.2;
   const inZone = Math.hypot(dx, dz) < r && dy > -1.2 && dy < 4;
-  if (st.k === 'reach') { if (inZone) stepDone(); return; }
+  if (st.k === 'reach') {
+    // sleepers waking early count as arriving: the fight has started either way
+    if (inZone || (st.sleepers && S.sleepers.some((z) => !z.dormant))) stepDone();
+    return;
+  }
+  if (st.k === 'escape') {
+    S.timer -= dt;
+    const frac = 1 - S.timer / st.time;
+    ui.timer(S.timer, S.timer < 10);
+    while (st.mid && S.midI < st.mid.length && frac >= st.mid[S.midI][0]) { const [, who, text] = st.mid[S.midI++]; ui.radio(who, text); }
+    if (inZone) { S.purge = 0; ui.timer(null); stepDone(); return; }
+    if (S.timer <= 0) {
+      ui.timer(null);
+      player.hp = 0; player.alive = false;
+      dmgFlash = 1;
+      sound.explode(player.pos);
+      gameOver();
+    }
+    return;
+  }
   // hold
   if (inZone) S.holdT += dt;
   if (inZone !== S.inZone) {
     S.inZone = inZone;
-    ui.objective(`${ch.num} // ${ch.title}  ·  ${S.step + 1}/${ch.steps.length}`, inZone ? st.label : 'Get back in the zone', '');
+    ui.objective(stepHead(), inZone ? st.label : 'Get back in the zone', '');
   }
   ui.objProgress(S.holdT / st.time, !inZone);
-  while (st.mid && S.midI < st.mid.length && S.holdT / st.time >= st.mid[S.midI][0]) { const [, who, text] = st.mid[S.midI++]; ui.radio(who, text); }
+  const f = S.holdT / st.time;
+  while (st.mid && S.midI < st.mid.length && f >= st.mid[S.midI][0]) { const [, who, text] = st.mid[S.midI++]; ui.radio(who, text); }
+  while (st.waves && S.waveI < st.waves.length && f >= st.waves[S.waveI][0]) ambush(st.waves[S.waveI++][1]);
   if (S.holdT >= st.time) { S.inZone = false; stepDone(); }
 }
 
 function storyHud() {
-  const st = S.cur;
-  if (!st || !st.at || !beacon.visible) { ui.objMarker(false); ui.compassObj(null); return; }
-  _p.set(st.at[0], st.at[1] + 1.8, st.at[2]);
+  const m = S.mark;
+  if (!m || !beacon.visible) { ui.objMarker(false); ui.compassObj(null); return; }
+  _p.set(m.at[0], m.at[1] + (m.tall || 0) + 1.8, m.at[2]);
   const d = Math.hypot(_p.x - player.pos.x, _p.z - player.pos.z);
-  if (d < 2.5 && Math.abs(player.pos.y - st.at[1]) < 3) { ui.objMarker(false); ui.compassObj(null); return; }
+  if (d < 2.5 && Math.abs(player.pos.y - m.at[1]) < 3) { ui.objMarker(false); ui.compassObj(null); return; }
   const bearing = ((THREE.MathUtils.radToDeg(Math.atan2(_p.x - player.pos.x, -(_p.z - player.pos.z))) % 360) + 360) % 360;
   ui.compassObj(bearing, heading());
   _p.project(camera);
@@ -835,14 +1261,14 @@ function storyHud() {
   let x = (_p.x * 0.5 + 0.5) * W, y = (-_p.y * 0.5 + 0.5) * H;
   const behind = _p.z > 1;
   if (behind) { x = W - x; y = H - y; }
-  const m = 48;
-  const off = behind || x < m || x > W - m || y < m || y > H - m;
+  const mg = 48;
+  const off = behind || x < mg || x > W - mg || y < mg || y > H - mg;
   if (off) {
     // pin to the screen edge in the direction of the objective
     const cx = W / 2, cy = H / 2;
     let vx = x - cx, vy = y - cy;
     if (behind && Math.abs(vy) < 1) vy = 1;
-    const s = Math.min((cx - m) / Math.max(1e-3, Math.abs(vx)), (cy - m) / Math.max(1e-3, Math.abs(vy)));
+    const s = Math.min((cx - mg) / Math.max(1e-3, Math.abs(vx)), (cy - mg) / Math.max(1e-3, Math.abs(vy)));
     x = cx + vx * s; y = cy + vy * s;
   }
   ui.objMarker(true, x, y, `${Math.round(d)} m`, off);
@@ -933,24 +1359,21 @@ function termNext(close = false) {
 function storyRespawn() {
   S.prints++;
   zombies.clear(); clearPickups();
+  S.pend.length = 0; S.sleepers.length = 0; S.boss = null;
   ui.show('over', false);
-  ui.only('hud');
-  ui.setStoryHud(true, printTag());
   ui.clearRadio();
   const cp = S.cp || [map.playerStart.x, map.playerStart.z];
-  const st = chapter().steps[S.step];
-  let yaw = map.playerYaw;
-  if (st && st.at) yaw = Math.atan2(-(st.at[0] - cp[0]), -(st.at[2] - cp[1]));
-  player.reset(new THREE.Vector3(cp[0], 0, cp[1]), yaw);
+  player.reset(new THREE.Vector3(cp[0], 0, cp[1]), map.playerYaw);
   applyLevels();
   arsenal.refill();
-  arsenal.root.visible = true;
   camera.rotation.z = 0;
   world.updateFlow(player.pos.x, player.pos.z);
+  resumePlay();
   S.active = true; S.trickleT = 4; S.inZone = false;
   storyStep(S.step, true);
-  state = 'playing';
-  grabMouse();
+  // face whatever you're meant to be doing
+  const m = S.mark ? S.mark.at : S.boss ? [S.boss.pos.x, 0, S.boss.pos.z] : null;
+  if (m) player.yaw = Math.atan2(-(m[0] - cp[0]), -(m[2] - cp[1]));
   ui.banner(`Print 26-${printTag()}`, 'Continuity restored. Try to keep this one.', true, 2.8);
   ui.radio('ORIEL', [
     'Welcome back, Shell. You will not remember the last one. That is a mercy.',
@@ -1357,7 +1780,7 @@ function frame() {
 
   for (const f of map.builder.updaters) f(dt, t);
   if (beacon.visible) {
-    diamond.rotation.y = t * 2; diamond.position.y = 1.6 + Math.sin(t * 2.4) * 0.15;
+    diamond.rotation.y = t * 2; diamond.position.y = (S.mark && S.mark.tall ? S.mark.tall + 0.8 : 1.6) + Math.sin(t * 2.4) * 0.15;
     // fade the column out as you walk into it, or the screen goes lime
     const bd = Math.hypot(player.pos.x - beacon.position.x, player.pos.z - beacon.position.z);
     beamMat.opacity = (0.16 + Math.sin(t * 3) * 0.06) * THREE.MathUtils.clamp((bd - 1.5) / 7, 0, 1);
@@ -1373,7 +1796,7 @@ function frame() {
   rain.material.uniforms.uLightning.value = lightning;
 
   sound.setListener(camera.position, _fwd);
-  sound.update(live && (G.phase === 'combat' || (G.mode === 'story' && S.cur && (S.cur.k === 'hold' || S.cur.k === 'clear'))) ? 1 : 0);
+  sound.update(live && (G.phase === 'combat' || (G.mode === 'story' && S.cur && ['hold', 'clear', 'destroy', 'boss', 'escape'].includes(S.cur.k))) ? 1 : 0);
 
   if (pipe.rtEnabled) { updateRTLights(); pipe.updateBoxes(camera.position); }
   followSun();
@@ -1443,7 +1866,7 @@ async function boot() {
 }
 
 window.__game = { get state() { return state; }, set state(v) { state = v; }, get world() { return world; }, G, player, zombies, arsenal, settings, pipe, startRun, selectMap, applyGraphics, openShop, nextWave, camera, get map() { return map; }, menuAction,
-  S, storyPick, beginChapter, cineNext, cineSkip, termNext, storyStep, stepDone, CHAPTERS };
+  S, storyPick, beginChapter, cineNext, cineSkip, termNext, storyStep, stepDone, CHAPTERS, hurtTarget, ui };
 
 requestAnimationFrame(frame);
 boot();

@@ -1,9 +1,11 @@
 // Traversal kit shared by the big maps: stairs, platforms, catwalks, rooftop blocks, launch pads,
 // speed strips and grapple anchors. Everything registers colliders / solids / RT proxies on the builder.
 import * as THREE from 'three';
+import { pinkSignTex } from '../textures.js';
 
 export function makeKit(B) {
-  const pads = [], boosts = [], anchors = [], belts = [];
+  const pads = [], boosts = [], anchors = [], belts = [], dispensers = [];
+  let dispMat = null;
   let beltTex = null;
   const beltMats = [];
   const padBase = new THREE.MeshStandardMaterial({ color: 0x141416, roughness: 0.4, metalness: 0.5 });
@@ -12,7 +14,27 @@ export function makeKit(B) {
   const ringGeo = new THREE.TorusGeometry(0.75, 0.04, 6, 32);
 
   const K = {
-    pads, boosts, anchors, belts,
+    pads, boosts, anchors, belts, dispensers,
+
+    // KALO ration dispenser: a glossy white kiosk with a pink screen. rot 0 faces +z, PI faces -z,
+    // PI/2 faces +x, -PI/2 faces -x. Story mode uses them as feeders and as the place husks wait.
+    dispenser(x, z, rot = 0, { light = false, lines = ['KALO', 'ONE BAR', 'ONE DAY'] } = {}) {
+      if (!dispMat) dispMat = new THREE.MeshPhysicalMaterial({ color: 0xf2f0ee, roughness: 0.3, metalness: 0.05, clearcoat: 0.8, clearcoatRoughness: 0.2 });
+      const side = Math.abs(Math.sin(rot)) > 0.5;
+      const w = side ? 0.9 : 1.3, d = side ? 1.3 : 0.9;
+      const body = B.box(x, 0, z, w, 2.5, d, dispMat, { pcolor: '#eeeeea' });
+      const fx = Math.round(Math.sin(rot)), fz = Math.round(Math.cos(rot));
+      const scrMat = new THREE.MeshBasicMaterial({ map: pinkSignTex(lines), color: new THREE.Color(1.6, 1.6, 1.6), toneMapped: false });
+      const scr = new THREE.Mesh(new THREE.PlaneGeometry(1.0, 1.45), scrMat);
+      scr.position.set(x + fx * (d / 2 + 0.02) * (side ? 0 : 1) + fx * (w / 2 + 0.02) * (side ? 1 : 0), 1.45, z + fz * (d / 2 + 0.02));
+      scr.rotation.y = rot;
+      B.add(scr);
+      const top = B.glow(x, 2.5, z, w + 0.04, 0.14, d + 0.04, '#ff1f7a', 6, { proxy: false });
+      if (light) B.pointLight(0xff2a7a, 40, 12, x + fx * 1.2, 2.2, z + fz * 1.2, {});
+      const rec = { x, z, rot, front: [x + fx * 1.6, z + fz * 1.6], body, scr, scrMat, top, topCol: top.material.color.clone() };
+      dispensers.push(rec);
+      return rec;
+    },
 
     // Solid block resting on y0 with its top walkable (rooftops, crates, plinths).
     block(x, z, w, d, h, mat, o = {}) {

@@ -391,6 +391,30 @@ export class Sound {
   }
 
   // ---------- UI ----------
+  // story props
+  pickup() {
+    this.voice({ src: 'osc', wave: 'square', f0: 880, f1: 1760, dur: 0.1, gain: 0.07 });
+    this.voice({ src: 'osc', wave: 'square', f0: 1320, f1: 2640, dur: 0.14, gain: 0.06, at: 0.07 });
+    this.voice({ src: 'osc', wave: 'sine', f0: 2640, dur: 0.3, gain: 0.05, at: 0.14, rev: 0.5 });
+  }
+  explode(pos) {
+    if (!this.ctx) return;
+    this.voice({ src: 'osc', wave: 'sine', f0: 110, f1: 28, dur: 0.9, gain: 0.9, pos });
+    this.voice({ src: 'noise', dur: 0.8, gain: 0.8, filter: 'lowpass', ff0: 4200, ff1: 150, rev: 0.6, pos });
+    this.voice({ src: 'noise', dur: 0.12, gain: 0.4, filter: 'highpass', ff0: 3000, pos });
+    for (let i = 0; i < 5; i++) this.voice({ src: 'osc', wave: 'square', f0: 300 + Math.random() * 2400, dur: 0.04, gain: 0.05, at: 0.05 + i * 0.06, pos });
+  }
+  bossRoar(pos, pitch = 1) {
+    if (!this.ctx) return;
+    this.voice({ src: 'osc', wave: 'sawtooth', f0: 90 * pitch, f1: 45 * pitch, dur: 1.3, attack: 0.08, gain: 0.35, filter: 'lowpass', ff0: 900, ff1: 300, rev: 0.7, pos });
+    this.voice({ src: 'osc', wave: 'square', f0: 61 * pitch, f1: 40 * pitch, dur: 1.2, attack: 0.1, gain: 0.12, filter: 'lowpass', ff0: 600, pos });
+    this.voice({ src: 'noise', dur: 1.2, attack: 0.1, gain: 0.4, filter: 'bandpass', ff0: 500 * pitch, ff1: 250 * pitch, fq: 1.5, rev: 0.6, pos });
+  }
+  siren() {
+    if (!this.ctx) return;
+    this.voice({ src: 'osc', wave: 'sawtooth', f0: 420, f1: 760, dur: 0.9, attack: 0.05, gain: 0.07, filter: 'lowpass', ff0: 2000, rev: 0.7 });
+    this.voice({ src: 'osc', wave: 'sawtooth', f0: 760, f1: 420, dur: 0.9, attack: 0.05, gain: 0.07, filter: 'lowpass', ff0: 2000, at: 0.95, rev: 0.7 });
+  }
   blip(hi = false) { this.voice({ src: 'osc', wave: 'square', f0: hi ? 1320 : 880, dur: 0.05, gain: 0.07 }); }
   buy() { this.voice({ src: 'osc', wave: 'square', f0: 660, f1: 1320, dur: 0.12, gain: 0.08 }); this.voice({ src: 'osc', wave: 'square', f0: 990, f1: 1980, dur: 0.12, gain: 0.06, at: 0.08 }); }
   deny() { this.voice({ src: 'osc', wave: 'sawtooth', f0: 160, f1: 110, dur: 0.18, gain: 0.12 }); }

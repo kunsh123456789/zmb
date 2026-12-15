@@ -54,9 +54,34 @@ breaking into the radio.
 - **00 Calibration** (proving deck) is the tutorial. ORIEL walks your new shell through walking,
   looking, sprinting, jumping and double jumping, sliding, dashing, launch pads, ground slams, wall
   running, grappling, shooting and reloading, then a few live husks. Each prompt shows its keys.
-- **01 Field Trial** (Outpost Tau-7), **02 Distribution** (Sector 9), **03 Ascent** (Deck 03) and
-  **04 Satiety** (Plant 26) each have a run of objectives: reach a point, hold a zone while husks
-  surge (a progress bar fills while you stand in the ring), or clear what's left.
+- **01 Field Trial** (Outpost Tau-7) is the first full mission. You find the trial cohort standing
+  at a ration dispenser, recover three data cores from the west labs while husks rise out of the
+  ground around you, blow up the feeders in the container yard that keep calling husks in, hold the
+  uplink on the ziggurat, fight Supervisor Hale, and then outrun KALO's purge to the dropship.
+- **02 Distribution** (Sector 9), **03 Ascent** (Deck 03) and **04 Satiety** (Plant 26) still use the
+  older objectives (reach a point, hold a zone, clear what's left). They are being rebuilt one at a
+  time to match chapter 01, and a fifth chapter is on the way.
+- Objective types:
+  - **Reach** a point.
+  - **Hold** a zone while husks surge and ambushes rise around it (a progress bar fills while you
+    stand in the ring).
+  - **Clear** what's left.
+  - **Collect** items in any order.
+  - **Destroy** feeders (shoot the pink dispensers; each one keeps calling husks until it breaks, and
+    the blast knocks down whatever was feeding at it).
+  - **Boss** fights.
+  - **Escape** before a countdown runs out (if time runs out, the purge kills you).
+- **Sleepers.** Some husks stand still at dispensers, heads bowed. They wake if you get close, shoot
+  near them or hit them, and wake the ones beside them.
+- **Bosses** have a health bar and two telegraphed attacks:
+  - When the boss raises its arms it slams the ground and sends out a shockwave ring. Jump over it.
+  - When it lowers its head it charges in a straight line. Dash aside. If it hits a wall it is
+    stunned for two seconds and takes extra damage.
+
+  At two thirds and one third health it roars and calls the cohort.
+- **Logs.** Each chapter hides recordings (pink ration packs with a faint pink column) in out of the
+  way places, often up high. Walk into one to play it. Found logs are saved, and the chapter-complete
+  banner shows how many you have.
 - A lime light column, an on-screen diamond with the distance and a lime arrow on the compass point
   to the current objective. Radio messages appear bottom-left.
 - **Terminals** open when you reach them and tell the story in pages (Enter for the next page, Esc to

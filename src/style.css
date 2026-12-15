@@ -330,3 +330,25 @@ kbd.wide { min-width: 5em; }
 .term.wren .term-txt { color: #f4c8ff; }
 @keyframes termj { 0%, 95% { transform: none; filter: none; } 96% { transform: translate(4px, -2px); filter: hue-rotate(60deg); } 98% { transform: translate(-3px, 1px); } }
 @media (max-width: 760px) { .term-body { grid-template-columns: minmax(0, 1fr); } .term-glyph { display: none; } .obj { top: 150px; } }
+
+/* ---- story: boss bar, purge countdown, recovered logs ---- */
+.bossbar { display: none; position: absolute; left: 50%; top: 60px; transform: translateX(-50%); width: min(560px, 60vw); text-align: center; }
+.bossbar.on { display: block; animation: radioin .3s steps(3); }
+.bb-head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; margin-bottom: 4px; }
+.bb-head b { font: 900 22px var(--disp); letter-spacing: .04em; color: var(--paper); text-shadow: 3px 3px 0 #000; }
+.bb-head span { font: 400 10px var(--pix); color: #ff6a3a; letter-spacing: .08em; }
+.bb-bar { height: 12px; background: rgba(8,8,10,.8); border: 2px solid var(--paper); box-shadow: 4px 4px 0 rgba(0,0,0,.5); }
+.bb-bar i { display: block; height: 100%; width: 100%; background: linear-gradient(90deg, #ff3a1a, #ff8a2a); transition: width .15s; }
+.bossbar.low .bb-bar i { background: repeating-linear-gradient(90deg, #ff2a1a 0 10px, #c01a0a 10px 14px); animation: wrenj 1s steps(1) infinite; }
+.boss-cue { margin-top: 10px; font: 900 34px var(--disp); letter-spacing: .12em; color: var(--lime); text-shadow: 4px 4px 0 #000; opacity: 0; }
+.boss-cue.on { opacity: 1; animation: glitch .35s steps(2) 3; }
+.boss-cue.up::before { content: '▲ '; }
+.boss-cue.up::after { content: ' ▲'; }
+.h-timer { display: none; position: absolute; left: 50%; top: 58px; transform: translateX(-50%); text-align: center; }
+.h-timer.on { display: block; }
+.h-timer span { display: block; font: 400 11px var(--pix); color: #ff5a3a; letter-spacing: .2em; text-transform: uppercase; }
+.h-timer b { font: 900 54px var(--disp); color: var(--paper); text-shadow: 4px 4px 0 #8a0a00; letter-spacing: .04em; }
+.h-timer.hot b { color: #ff3a1a; text-shadow: 4px 4px 0 #000; animation: wrenj .5s steps(1) infinite; }
+.radio.log { border-color: #ff1f7a; box-shadow: 6px 6px 0 rgba(255,31,122,.35); }
+.radio.log .r-who { background: #ff1f7a; color: var(--ink); }
+.radio.log .r-txt { color: #ffe0ec; }

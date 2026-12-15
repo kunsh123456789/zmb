@@ -204,16 +204,165 @@ export class ZombieManager {
     this.onKill = null;
     this.onImpact = null; // ({style, type, pos}) for hitstop / screen punch
     this.gore = new Gore(scene, effects);
+    this.onBoss = null; // (event, z) for the story: 'slam' | 'charge' | 'roar' | 'stun'
+    this.onShock = null; // (shock) when a boss shockwave catches the player on the ground
+    this.noise = { x: 0, z: 0, t: 0 }; // last gunshot: wakes sleeping husks nearby
+    this.shocks = [];
   }
 
-  spawn(type, pos, hpScale, speedScale) {
+  // opts: quiet (no spawn flash), standing (skip the rise), dormant {r, face:[x,z]} (stands still until
+  // disturbed), boss {name, hp, scale, ...} (overrides the type's stats and turns on the boss AI)
+  spawn(type, pos, hpScale, speedScale, opts = {}) {
     const z = new Zombie(type, pos, hpScale, speedScale);
+    if (opts.boss) {
+      const b = opts.boss;
+      z.def = { ...z.def, ...b.def };
+      z.hp = z.maxHp = b.hp;
+      z.speed = z.def.speed;
+      z.model.root.scale.setScalar(z.def.scale);
+      z.boss = { name: b.name, act: null, t: 0, cd: 3, summons: [0.66, 0.33], phase2: false };
+      // an ember glow in the suit so it reads in the dark (own materials; parts that already glow keep theirs)
+      const ember = new Map();
+      for (const mesh of z.model.meshes) {
+        const base = mesh.userData.base;
+        if (!base || !base.emissive || base.emissive.getHex() !== 0) continue;
+        if (!ember.has(base)) { const c = base.clone(); c.emissive.setRGB(0.16, 0.035, 0.01); c.emissiveIntensity = 1; ember.set(base, c); }
+        mesh.userData.base = mesh.material = ember.get(base);
+      }
+    }
+    if (opts.standing || opts.dormant) { z.state = 'chase'; z.model.root.position.copy(z.pos); }
+    if (opts.dormant) {
+      z.dormant = { r: opts.dormant.r || 7, wake: Infinity };
+      if (opts.dormant.face) z.yaw = Math.atan2(opts.dormant.face[0] - pos.x, opts.dormant.face[1] - pos.z);
+      z.model.root.rotation.y = z.yaw;
+      z.phase = Math.random() * 10;
+    }
     this.scene.add(z.model.root);
     this.list.push(z);
-    this.fx.beam(pos, type === 'glitch' ? [5, 0.4, 4] : [0.6, 0.7, 6]);
-    this.fx.burst(pos.clone().setY(0.2), 30, type === 'glitch' ? [4, 0.5, 3] : [0.5, 0.7, 5], { speed: 4, up: 2, life: 0.8, size: 0.06 });
-    this.sound.spawn(pos);
+    if (!opts.quiet) {
+      this.fx.beam(pos, type === 'glitch' ? [5, 0.4, 4] : [0.6, 0.7, 6]);
+      this.fx.burst(pos.clone().setY(pos.y + 0.2), 30, type === 'glitch' ? [4, 0.5, 3] : [0.5, 0.7, 5], { speed: 4, up: 2, life: 0.8, size: 0.06 });
+      this.sound.spawn(pos);
+    }
     return z;
+  }
+
+  wake(z) {
+    if (!z.dormant) return;
+    z.dormant = null;
+    z.stagger = 0.25;
+    z.attackCD = 0.6;
+    this.sound.groan(z.headPos, z.type === 'runner' ? 1.5 : 0.9);
+    // the ones standing next to it turn round a moment later
+    for (const o of this.list) {
+      if (!o.dormant || o.dead) continue;
+      if (Math.hypot(o.pos.x - z.pos.x, o.pos.z - z.pos.z) < 9) o.dormant.wake = Math.min(o.dormant.wake, 0.25 + Math.random() * 0.7);
+    }
+  }
+
+  // An expanding wall of light along the ground. Jump over it.
+  shock(x, y, zz, { speed = 13, max = 17, dmg = 26 } = {}) {
+    if (!this.shockGeo) {
+      this.shockGeo = new THREE.CylinderGeometry(1, 1, 0.9, 72, 1, true).translate(0, 0.45, 0);
+      this.shockMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(4, 1.6, 0.3), transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, toneMapped: false });
+    }
+    const m = new THREE.Mesh(this.shockGeo, this.shockMat.clone());
+    m.position.set(x, y + 0.02, zz);
+    m.scale.set(0.5, 1, 0.5);
+    this.scene.add(m);
+    this.shocks.push({ x, y, z: zz, r: 0.5, speed, max, dmg, hit: false, m });
+  }
+
+  updateShocks(dt, player) {
+    for (let i = this.shocks.length - 1; i >= 0; i--) {
+      const s = this.shocks[i];
+      s.r += s.speed * dt;
+      const k = s.r / s.max;
+      s.m.scale.set(s.r, 1 - k * 0.5, s.r);
+      s.m.material.opacity = 0.9 * (1 - k * k);
+      if (!s.hit && player.alive) {
+        const d = Math.hypot(player.pos.x - s.x, player.pos.z - s.z);
+        const low = player.pos.y - s.y < 0.75; // jump to clear it
+        if (low && Math.abs(d - s.r) < 0.8) { s.hit = true; if (this.onShock) this.onShock(s); }
+      }
+      if (s.r >= s.max) { this.scene.remove(s.m); s.m.material.dispose(); this.shocks.splice(i, 1); }
+    }
+  }
+
+  // Boss behaviour layered over the chase: slam (telegraphed, then a shockwave), charge (wind up, then a
+  // straight rush that stuns it if it hits a wall), and a roar that calls help at 66% and 33% health.
+  // Returns true when it moved the boss itself this frame.
+  bossAI(z, dt, ppos, dist, toP, world, player) {
+    const B = z.boss, m = z.model;
+    B.cd -= dt;
+    if (!B.phase2 && z.hp < z.maxHp * 0.5) { B.phase2 = true; z.speed *= 1.25; if (this.onBoss) this.onBoss('phase2', z); }
+    const face = (x, zz, k = 8) => {
+      let dy = Math.atan2(x - z.pos.x, zz - z.pos.z) - z.yaw;
+      while (dy > Math.PI) dy -= Math.PI * 2;
+      while (dy < -Math.PI) dy += Math.PI * 2;
+      z.yaw += dy * Math.min(1, dt * k);
+    };
+    if (B.act) B.t += dt;
+    if (B.act === 'slam') {
+      face(ppos.x, ppos.z, 3);
+      if (B.t > 0.9 && !B.done) {
+        B.done = true;
+        this.shock(z.pos.x, z.pos.y, z.pos.z, { speed: B.phase2 ? 15 : 13, max: B.phase2 ? 20 : 16, dmg: 26 });
+        if (B.phase2) setTimeout(() => { if (!z.dead) this.shock(z.pos.x, z.pos.y, z.pos.z, { speed: 11, max: 14, dmg: 20 }); }, 450);
+        this.fx.burst(_h.copy(z.pos).setY(z.pos.y + 0.2), 60, [0.6, 0.6, 0.55], { speed: 8, up: 0.6, life: 0.7, size: 0.07, gravity: -8 });
+        if (this.onBoss) this.onBoss('slam', z);
+      }
+      if (B.t > 1.35) { B.act = null; B.cd = B.phase2 ? 2.2 : 3.4; }
+      return true;
+    }
+    if (B.act === 'wind') {
+      face(ppos.x, ppos.z, 10);
+      if (B.t > 0.75) {
+        B.act = 'charge'; B.t = 0; B.hit = false;
+        B.dir = new THREE.Vector3(Math.sin(z.yaw), 0, Math.cos(z.yaw));
+        if (this.onBoss) this.onBoss('charge', z);
+      }
+      return true;
+    }
+    if (B.act === 'charge') {
+      const sp = B.phase2 ? 19 : 16;
+      const bx = z.pos.x, bz = z.pos.z;
+      z.pos.x += B.dir.x * sp * dt; z.pos.z += B.dir.z * sp * dt;
+      world.collide(z.pos, z.def.radius * 0.8, z.pos.y, 0.5);
+      const moved = Math.hypot(z.pos.x - bx, z.pos.z - bz);
+      if (Math.random() < 0.6) this.fx.burst(_h.copy(z.pos).setY(z.pos.y + 0.1), 3, [0.5, 0.5, 0.45], { speed: 3, up: 0.5, life: 0.4, size: 0.05, gravity: -6 });
+      if (!B.hit && dist < z.def.reach + 0.6 && Math.abs(ppos.y - z.pos.y) < 1.6) {
+        B.hit = true;
+        if (this.onPlayerHit) this.onPlayerHit(z, 34, B.dir);
+      }
+      if (moved < sp * dt * 0.35 && B.t > 0.1) { // hit a wall: dazed, take extra damage
+        B.act = 'stun'; B.t = 0;
+        this.sound.land(18, z.pos);
+        this.fx.burst(_h.copy(z.pos).setY(z.pos.y + 2), 40, [3, 3, 2.5], { speed: 6, life: 0.4, size: 0.05 });
+        if (this.onBoss) this.onBoss('stun', z);
+      } else if (B.t > 1.25) { B.act = null; B.cd = B.phase2 ? 1.6 : 2.6; }
+      return true;
+    }
+    if (B.act === 'stun') {
+      if (B.t > 2.2) { B.act = null; B.cd = 1.2; }
+      return true;
+    }
+    if (B.act === 'roar') {
+      face(ppos.x, ppos.z, 4);
+      if (B.t > 1.3) { B.act = null; B.cd = 1.5; }
+      return true;
+    }
+    // pick a move
+    if (B.summons.length && z.hp < z.maxHp * B.summons[0]) {
+      B.summons.shift(); B.act = 'roar'; B.t = 0;
+      if (this.onBoss) this.onBoss('roar', z);
+      return true;
+    }
+    if (B.cd <= 0 && player.alive && Math.abs(ppos.y - z.pos.y) < 3) {
+      if (dist < 9) { B.act = 'slam'; B.t = 0; B.done = false; this.sound.groan(z.headPos, 0.5); if (this.onBoss) this.onBoss('windup', z); return true; }
+      if (dist < 32 && world.hasLOS(z.pos.x, z.pos.z, ppos.x, ppos.z)) { B.act = 'wind'; B.t = 0; this.sound.groan(z.headPos, 0.45); if (this.onBoss) this.onBoss('aim', z); return true; }
+    }
+    return false;
   }
 
   get aliveCount() { return this.list.filter((z) => !z.dead).length; }
@@ -221,6 +370,8 @@ export class ZombieManager {
   clear() {
     for (const z of this.list) this.scene.remove(z.model.root);
     this.list.length = 0;
+    for (const s of this.shocks) this.scene.remove(s.m);
+    this.shocks.length = 0;
     this.gore.clear();
   }
 
@@ -294,6 +445,8 @@ export class ZombieManager {
     if (z.dead) return false;
     let dmg = amount * (head ? 2.2 : 1);
     if (z.def.armor && !head) dmg *= z.def.armor;
+    if (z.boss && z.boss.act === 'stun') dmg *= 1.8;
+    if (z.dormant) this.wake(z);
     z.hp -= dmg;
     z.flash = 0.07;
     z.stagger = Math.min(0.3, z.stagger + (z.type === 'brute' ? 0.03 : 0.14));
@@ -411,6 +564,8 @@ export class ZombieManager {
   update(dt, t, player, world, rt) {
     const ppos = player.pos;
     this.gore.update(dt);
+    this.noise.t = Math.max(0, this.noise.t - dt);
+    this.updateShocks(dt, player);
     for (const z of this.list) {
       z.t += dt;
       const m = z.model;
@@ -463,12 +618,42 @@ export class ZombieManager {
         continue;
       }
 
+      // ---------- sleeping: stand facing whatever they were waiting at, until disturbed ----------
+      if (z.dormant) {
+        const D = z.dormant;
+        D.wake -= dt;
+        const d = Math.hypot(ppos.x - z.pos.x, ppos.z - z.pos.z);
+        const heard = this.noise.t > 0 && Math.hypot(this.noise.x - z.pos.x, this.noise.z - z.pos.z) < 20;
+        if ((player.alive && d < D.r && Math.abs(ppos.y - z.pos.y) < 4) || z.hp < z.maxHp || heard || D.wake <= 0) this.wake(z);
+        else {
+          m.root.position.set(z.pos.x, z.pos.y, z.pos.z);
+          m.root.rotation.y = z.yaw;
+          this.animate(z, dt, t, 0);
+          m.neck.rotation.x = 0.45 + Math.sin(t * 0.7 + z.phase) * 0.05; // heads bowed toward the dispenser
+          for (const A of m.arms) { A.sh.rotation.x = -0.15; A.el.rotation.x = -0.2; }
+          m.spine.rotation.x = 0.28;
+          z.updateHitSpheres();
+          continue;
+        }
+      }
+
       // ---------- AI ----------
       const toP = _d.set(ppos.x - z.pos.x, 0, ppos.z - z.pos.z);
       const dist = toP.length();
       toP.divideScalar(Math.max(dist, 1e-4));
       let dir = _v;
       const dh = ppos.y - z.pos.y;
+      if (z.boss && !z.leap && this.bossAI(z, dt, ppos, dist, toP, world, player)) {
+        { // keep it on the ground while it acts
+          const g = world.groundAt(z.pos.x, z.pos.z, 0.15, z.pos.y + 0.5);
+          if (z.pos.y > g + 0.02) { z.vy = (z.vy || 0) - 30 * dt; z.pos.y = Math.max(g, z.pos.y + z.vy * dt); } else { z.pos.y = g; z.vy = 0; }
+        }
+        m.root.position.set(z.pos.x, z.pos.y, z.pos.z);
+        m.root.rotation.y = z.yaw;
+        this.animate(z, dt, t, z.boss.act === 'charge' ? 3 : 0.3);
+        z.updateHitSpheres();
+        continue;
+      }
       // up on a roof (or level with the player on one): chase directly; on the ground follow the flow field
       z.pressing = dh > 1.2 && z.pos.y <= 0.6 && world.perched && world.flowAt(z.pos.x, z.pos.z) >= 0 && world.flowAt(z.pos.x, z.pos.z) <= world.seedMin + 2;
       if (z.pos.y > 0.6 && dh > -1.5) dir.copy(toP);
@@ -681,6 +866,28 @@ export class ZombieManager {
       m.neck.rotation.x -= f * (z.flinchHead ? 1.3 : 0.35);
       m.neck.rotation.z += f * (z.flinchHead ? 0.5 : 0.15) * z.flinchSide;
       for (const A of m.arms) A.sh.rotation.x += f * 0.6;
+    }
+
+    if (z.boss && z.boss.act) {
+      const B = z.boss;
+      const k = Math.min(1, B.t / 0.6);
+      if (B.act === 'slam') {
+        const up = B.t < 0.9 ? k : Math.max(0, 1 - (B.t - 0.9) * 6);
+        for (const A of m.arms) { A.sh.rotation.x = -1.35 - up * 1.75; A.el.rotation.x = -0.3; }
+        m.spine.rotation.x = 0.2 - up * 0.45 + (B.t > 0.9 ? 0.7 : 0);
+      } else if (B.act === 'wind' || B.act === 'charge') {
+        m.spine.rotation.x = 0.75;
+        m.neck.rotation.x = -0.6;
+        for (const A of m.arms) { A.sh.rotation.x = 0.4; A.el.rotation.x = -0.6; }
+      } else if (B.act === 'roar') {
+        m.spine.rotation.x = -0.35;
+        m.neck.rotation.x = -0.8 + Math.sin(t * 40) * 0.05;
+        m.arms.forEach((A, i) => { A.sh.rotation.x = -1.2; A.sh.rotation.z = (i ? -1 : 1) * 1.1; });
+      } else if (B.act === 'stun') {
+        m.spine.rotation.x = 0.9 + Math.sin(t * 6) * 0.08;
+        m.neck.rotation.z = Math.sin(t * 3) * 0.5;
+        for (const A of m.arms) { A.sh.rotation.x = 0.1; A.el.rotation.x = 0; }
+      }
     }
 
     if (z.type === 'glitch') {

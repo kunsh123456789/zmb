@@ -183,6 +183,12 @@ export function buildOutpost(renderer) {
   // landing lights
   for (const [x, z] of [[-14.6, 35.4], [2.6, 35.4], [-14.6, 52.6], [2.6, 52.6]]) B.glow(x, 2.4, z, 0.5, 0.15, 0.5, '#ff3a2a', 8, { proxy: false });
 
+  // ---- KALO ration dispensers: one under the module, three in the container yard ----
+  K.dispenser(1, 0, 0, { light: true });
+  K.dispenser(30, -20, -Math.PI / 2);
+  K.dispenser(48, 12, Math.PI);
+  K.dispenser(47, -7, 0);
+
   // ---- scattered cover through the jungle ----
   for (const [x, z, w, d, h] of [[-30, -28, 3, 2, 2.6], [28, -46, 2, 3, 3.2], [-52, -40, 4, 2.5, 2], [52, 40, 3, 3, 2.4], [-52, 44, 2.5, 4, 3], [-24, 44, 3, 2, 1.5], [40, -50, 3, 3, 4]]) {
     K.block(x, z, w, d, h, stoneDark, { radius: 0.4, pcolor: '#3a3d38' });
@@ -305,7 +311,7 @@ export function buildOutpost(renderer) {
     playerYaw: 0,
     spawns: ringSpawns(B, HALF - 4, 24),
     fog: { color: 0x56677a, density: 0.017 },
-    pads: K.pads, boosts: K.boosts, anchors: K.anchors,
+    pads: K.pads, boosts: K.boosts, anchors: K.anchors, dispensers: K.dispensers,
     sun,
     sunDir: new THREE.Vector3(-0.35, -1, -0.45).normalize(),
     sky,

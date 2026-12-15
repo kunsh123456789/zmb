@@ -571,8 +571,14 @@ export class Arsenal {
         }
         if (!st.pierce) endT = hits[0].t;
       }
+      // story objects (feeders) are spheres the game checks itself
+      let tgHit = false;
+      if (ctx.hitTarget) {
+        const tt = ctx.hitTarget(_ro, d, st.pierce ? maxT + 0.6 : endT + 0.6, st.dmg * dmgFalloff(endT));
+        if (tt != null) { tgHit = true; anyHit = true; if (!st.pierce) endT = Math.min(endT, tt); }
+      }
       const end = _ro.clone().addScaledVector(d, endT);
-      if (wh && (st.pierce || !hits.length)) {
+      if (wh && (st.pierce || !hits.length) && !tgHit) {
         const n = wh.normal;
         const few = st.pellets > 1;
         this.fx.burst(end, few ? 2 : 5, [2.2, 1.8, 1.1], { speed: 5, life: 0.16, size: 0.018, dir: n, gravity: -14 });

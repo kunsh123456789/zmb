@@ -244,6 +244,36 @@ export class UI {
     el.style.left = `${W / 2 + c * ppd}px`;
   }
 
+  // ---------- boss bar + countdown ----------
+  bossBar(name, sub = '') {
+    const el = $('bossbar');
+    el.classList.toggle('on', !!name);
+    if (!name) { this.bossCue(null); return; }
+    $('boss-name').textContent = name;
+    $('boss-sub').textContent = sub;
+  }
+  bossHp(f) {
+    $('boss-fill').style.width = `${Math.max(0, Math.min(1, f)) * 100}%`;
+    $('bossbar').classList.toggle('low', f < 0.5);
+  }
+  bossCue(text, up = false, dur = 1) {
+    const el = $('boss-cue');
+    clearTimeout(this.cueT);
+    if (!text) { el.classList.remove('on'); return; }
+    el.textContent = text;
+    el.classList.toggle('up', up);
+    el.classList.remove('on'); void el.offsetWidth; el.classList.add('on');
+    this.cueT = setTimeout(() => el.classList.remove('on'), dur * 1000);
+  }
+  timer(sec, hot = false) {
+    const el = $('h-timer');
+    if (sec == null) { el.classList.remove('on'); return; }
+    el.classList.add('on');
+    el.classList.toggle('hot', hot);
+    const s = Math.max(0, sec);
+    $('tm-v').textContent = `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(Math.floor(s % 60)).padStart(2, '0')}.${Math.floor((s % 1) * 10)}`;
+  }
+
   radio(who, text) { this.radioQ.push({ who, text }); }
   clearRadio() { this.radioQ.length = 0; this.radioCur = null; this.radioT = 0; $('radio').classList.remove('on'); }
   radioBusy() { return !!this.radioCur || this.radioQ.length > 0; }
@@ -260,6 +290,7 @@ export class UI {
     this.radioT = 2.6 + r.text.length / 15;
     const box = $('radio');
     box.classList.toggle('wren', r.who === 'WREN');
+    box.classList.toggle('log', r.who.startsWith('LOG'));
     $('r-who').textContent = r.who;
     box.classList.remove('on'); void box.offsetWidth; box.classList.add('on');
     this.typeInto('r-txt', r.text, 48);

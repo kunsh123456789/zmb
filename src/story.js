@@ -10,6 +10,14 @@
 //   reach  go to `at` (within r). Optional `term` opens a terminal when you arrive.
 //   hold   stay within r of `at` for `time` seconds while the director surges.
 //   clear  stop the trickle, spawn `spawn`, kill everything.
+//   collect  pick up every item in `items` (any order). Each can carry its own ambush, radio and terminal.
+//   destroy  shoot the map's dispensers listed in `targets` (indices); while standing they `call` husks.
+//   boss     a scripted boss fight: `intro` cutscene, `boss` stats, `adds` called when it roars.
+//   escape   reach `at` before `time` runs out, under a surge. Running out of time kills you.
+//   cine     an in-engine cutscene mid-chapter (`pages`).
+// Any step can also have: ambush [{at:[x,z], types, delay}] on start, sleepers [{disp, n, mix}] standing
+// at a dispenser until disturbed, waves [[fraction, ambush]] during holds, cap/every/mix to override
+// the chapter's trickle, and surge {cap, every, mix}. Chapters can hide `logs` to find.
 //   do     perform a move `n` times (or for `n` seconds for timed acts). `at` just places the beacon.
 //          acts: move (metres), look (degrees), sprint (s), jump, double, slide, dash, wallrun (s),
 //                grapple, slam, pad, shoot, reload, kill
@@ -62,54 +70,110 @@ export const CHAPTERS = [
   {
     map: 'outpost', num: '01', title: 'FIELD TRIAL', place: 'AGRI-DOME TAU-7',
     diff: 1,
-    mix: { walker: 1, runner: 0.2 }, cap: 8, every: 2.4,
+    mix: { walker: 1, runner: 0.25 }, cap: 6, every: 2.6,
     give: ['rifle'],
+    logs: [
+      { id: '1a', at: [0, 13, -47.5], who: 'LOG // DR. ANSA VEY, TRIAL MEDICAL', text: 'Day 52. I ate one of the bars myself, to show the cohort it was safe. I feel wonderful. I haven’t been hungry since. I keep walking back to the dispenser anyway. I just like standing near it.' },
+      { id: '1b', at: [52, 7.8, -26], who: 'LOG // CPL. RUDD, SITE SECURITY', text: 'Supervisor Hale stopped eating the bars on day 40. Said he could taste something in them. Now he just watches the cohort. Last night I found him in the cold store. He wasn’t eating rations.' },
+      { id: '1c', at: [-41, 8, 24], who: 'LOG // UNLABELLED, CHILD’S VOICE', text: 'Mum says we’re the lucky ones because we get to try it first. It tastes like nothing. I gave half of mine to the bird in the lab and the bird stopped singing. It still looks at me.' },
+    ],
     intro: [
       { black: true, text: 'RING 9. LOW ORBIT.\n41,206 COLONISTS. ONE SUPPLIER.' },
       { cam: [44, 26, 44, 0, 2, 0], text: 'KALO PROVISIONS FEEDS THE RING. EVERY CALORIE IS GROWN, PRINTED, PACKED AND DELIVERED BY ONE COMPANY.' },
-      { cam: [-20, 4, -2, -43, 5, -14], text: '212 DAYS AGO KALO RELEASED FORMULA 26. COMPLETE NUTRITION IN ONE BAR. NO HUNGER. NO WASTE.' },
+      { cam: [-20, 4, -2, -43, 5, -14], text: '212 DAYS AGO KALO RELEASED FORMULA 26. COMPLETE NUTRITION IN ONE BAR. NO HUNGER. NO WASTE. THE FIELD TRIAL RAN HERE.' },
       { cam: [0, 5, -18, 0, 11, -47], text: 'NINE DAYS AGO THE RING STOPPED ANSWERING.' },
-      { cam: [13, 1.7, 21, -2, 7, -8], who: 'ORIEL', text: 'Welcome to Agri-Dome Tau-7, Shell. ORIEL, KALO continuity, in your ear for the duration.' },
-      { cam: [13, 1.7, 21, -2, 7, -8], who: 'ORIEL', text: 'You have one task: recover the Formula 26 field trial. The dome’s irrigation is stuck on storm. Mind the rain. And please, do not eat anything.' },
+      { cam: [4, 1.7, 15, 1, 1.4, 0], who: 'ORIEL', text: 'Welcome to Agri-Dome Tau-7, Shell. ORIEL, KALO continuity, in your ear for the duration. The irrigation is stuck on storm. Mind the rain.' },
+      { cam: [4, 1.7, 15, 1, 1.4, 0], who: 'ORIEL', text: 'There is a dispenser under the module ahead of you. Someone is standing at it. Several someones. Go and say hello.' },
     ],
     steps: [
       {
-        k: 'reach', at: [-35.4, 0, -12], label: 'Access the trial terminal at the west labs',
-        radio: [['ORIEL', 'The trial ran out of the west labs. Their terminal still holds the cohort data.'], ['ORIEL', 'Movement on the perimeter. That is the trial cohort. They are no longer eligible for consent.']],
-        term: {
-          head: 'KALO PROVISIONS // TRIAL ARCHIVE', id: 'TAU-7 / LAB 1',
-          pages: [
-            'FORMULA 26 // FIELD TRIAL\nCOHORT TAU-7 / 340 SUBJECTS\n\nDay 1. Subjects report full satiety after a single bar. Sleep improved. Morale high. Two subjects request seconds; request denied, not required.',
-            'Day 31. Subjects no longer report hunger.\n\nDay 38. Subjects no longer report.\n\nDay 44. Subjects stand at the dispensers at all hours. They are not eating. They are waiting.',
-            'Day 60. Conversion complete in 338 of 340.\nLocomotion retained. Cognition not required.\n\nRECOMMENDATION: proceed to distribution.',
-          ],
-        },
-        done: [['ORIEL', 'That is enough reading. The cohort sample is up on the crane gantry, east side. The lime pad by the containers will throw you up there.']],
+        k: 'reach', at: [1, 0, 6.5], r: 4, cap: 0, label: 'Approach the dispenser under the module',
+        sleepers: [{ disp: 0, n: 10, mix: { walker: 1 } }],
+        radio: [['ORIEL', 'The trial cohort. They have been standing there for nine days. Waiting to be fed.'], ['ORIEL', 'They wake if you get close or make noise. Your choice how this starts.']],
       },
       {
-        k: 'reach', at: [45, 12.6, 0], cp: [26, 8], label: 'Recover the sample from the crane gantry (east)',
-        done: [['WREN', '—hello? Shell? Can you hear— don’t trust the uplink. Whatever ORIEL sends home, KALO approves. Don’t let it—'], ['ORIEL', 'Interference. Ignore it. Carry the sample to the ziggurat and hold the uplink while it transmits.']],
+        k: 'clear', cap: 0, label: 'Put down the cohort', spawn: [],
+        ambush: [{ at: [6, 24], types: ['runner', 'runner', 'walker'], delay: 5 }],
+        radio: [['ORIEL', 'Efficient. They do not feel it. Probably.']],
+        done: [['ORIEL', 'The trial data is split across three cores in the west labs. The terminal at the first lab will tell you the rest.']],
       },
       {
-        k: 'hold', at: [0, 9, -47.5], r: 5, time: 35, cp: [8, -26], label: 'Hold the uplink on top of the ziggurat',
-        surge: { cap: 14, every: 1.0, mix: { walker: 1, runner: 0.5, glitch: 0.08 } },
+        k: 'collect', cap: 5, every: 3, label: 'Recover the trial data cores in the west labs ({n}/{total})',
+        items: [
+          {
+            at: [-35.4, 0, -12],
+            ambush: [{ at: [-28, -4], types: ['walker', 'walker', 'walker', 'runner'] }, { at: [-28, -22], types: ['walker', 'walker'], delay: 1.5 }],
+            term: {
+              head: 'KALO PROVISIONS // TRIAL ARCHIVE', id: 'TAU-7 / LAB 1',
+              pages: [
+                'FORMULA 26 // FIELD TRIAL\nCOHORT TAU-7 / 340 SUBJECTS\n\nDay 1. Subjects report full satiety after a single bar. Sleep improved. Morale high. Two subjects request seconds; request denied, not required.',
+                'Day 31. Subjects no longer report hunger.\n\nDay 38. Subjects no longer report.\n\nDay 44. Subjects stand at the dispensers at all hours. They are not eating. They are waiting.',
+                'Day 60. Conversion complete in 338 of 340.\nLocomotion retained. Cognition not required.\nTwo subjects unaccounted for: Dr A. Vey, Supervisor M. Hale.\n\nRECOMMENDATION: proceed to distribution.',
+              ],
+            },
+            radio: [['ORIEL', 'One core. The next is on the roof of the second lab. Stairs by the first lab, then the catwalk.']],
+          },
+          {
+            at: [-44.5, 8, 8],
+            ambush: [{ at: [-34, 2], types: ['runner', 'runner', 'runner'] }],
+            radio: [['ORIEL', 'Two. Sprinters below you. They climb.']],
+          },
+          {
+            at: [-33.5, 0, 22],
+            ambush: [{ at: [-26, 30], types: ['walker', 'walker', 'runner', 'runner'] }, { at: [-26, 14], types: ['walker', 'walker'], delay: 1 }],
+            radio: [['ORIEL', 'Three. That is all of it.']],
+          },
+        ],
+        done: [['ORIEL', 'Data secured. Now, a nuisance. The dispensers in the container yard are broadcasting a feeding tone. Every husk in the dome is walking toward it.'], ['ORIEL', 'Shoot the dispensers. KALO will invoice the damage to someone else.']],
+      },
+      {
+        k: 'destroy', targets: [1, 2, 3], hp: 280, cap: 0, cp: [24, 8], label: 'Destroy the feeders in the container yard ({n}/{total})',
+        call: { every: 4.2, mix: { walker: 1, runner: 0.5 }, max: 14 },
+        done: [['WREN', '—hello? Shell? Can you hear— good. Don’t trust the uplink. Whatever ORIEL sends home, KALO approves. Don’t let it—'], ['ORIEL', 'Interference. Ignore it. The trial sample is on the gantry. The lime pad by the containers throws you up.']],
+      },
+      {
+        k: 'reach', at: [45, 12.6, 0], cp: [26, 8], cap: 4, label: 'Recover the sample from the crane gantry',
+        done: [['ORIEL', 'Sample secured. Carry it to the ziggurat and hold the uplink while it transmits. They will hear it. They will come.']],
+      },
+      {
+        k: 'hold', at: [0, 9, -47.5], r: 5, time: 40, cp: [8, -24], label: 'Hold the uplink on top of the ziggurat',
+        surge: { cap: 12, every: 1.3, mix: { walker: 1, runner: 0.5 } },
+        waves: [
+          [0.08, { at: [0, -28], types: ['walker', 'walker', 'walker', 'walker'] }],
+          [0.3, { at: [-16, -38], types: ['runner', 'runner', 'runner'] }],
+          [0.5, { at: [16, -38], types: ['runner', 'runner', 'walker', 'walker'] }],
+          [0.72, { at: [0, -28], types: ['runner', 'runner', 'runner', 'runner'] }],
+        ],
         mid: [[0.5, 'ORIEL', 'Transmission at fifty percent. The cohort is drawn to the signal. Interesting.'], [0.85, 'WREN', 'It’s not calling for help, Shell. It’s calling them.']],
-        done: [['ORIEL', 'Uplink accepted. Your dropship is warming on the south pad. Go.']],
+        done: [['ORIEL', 'Uplink accepted. Your dropship is warming on the south pad.']],
       },
       {
-        k: 'hold', at: [-6, 2.4, 44], r: 7, time: 25, cp: [-6, 28], label: 'Hold the south pad while the dropship spins up',
-        surge: { cap: 14, every: 0.9, mix: { walker: 1, runner: 0.6 } },
-        mid: [[0.5, 'ORIEL', 'Engines at half. Something large is coming through the trees.']],
+        k: 'boss', at: [3, 0, -26], cp: [12, -18], label: 'Kill Supervisor Hale',
+        boss: { name: 'SUPERVISOR M. HALE', sub: 'TRIAL LEAD // DID NOT EAT THE BARS', hp: 2300, def: { scale: 1.9, speed: 2.0, reach: 2.6, radius: 0.85, dmg: 30, rate: 1.5, reward: 1500 } },
+        adds: ['runner', 'runner', 'walker', 'walker', 'walker'],
+        intro: [
+          { cam: [12, 4, -14, 3, 2, -26], text: 'THE GROUND AT THE FOOT OF THE ZIGGURAT SPLITS OPEN.' },
+          { cam: [7, 1.3, -19.5, 3, 3.4, -26], who: 'ORIEL', text: 'Supervisor Hale. One of the two the trial lost. He stopped eating the bars on day 40.' },
+          { cam: [5, 2.6, -21.5, 3, 3.6, -26], who: 'ORIEL', text: 'He found something else to eat.' },
+          { cam: [9, 1.6, -18, 3, 3.2, -26], who: 'WREN', text: 'He’s slow when he winds up. When he lifts his arms, jump. When he lowers his head, get out of the way. Make him hit a wall.' },
+        ],
+        radio: [['ORIEL', 'He is wearing his badge. KALO would like it back.']],
+        roar: [['ORIEL', 'He is calling the cohort.']],
+        phase2: [['WREN', 'He’s angry now. Faster. Keep moving.']],
+        done: [['ORIEL', 'Badge recovered. Now, Shell, there is a small problem.']],
       },
       {
-        k: 'clear', label: 'Clear the pad', spawn: ['brute', 'runner', 'runner', 'walker', 'walker'],
-        radio: [['ORIEL', 'A brute. One of the trial supervisors, I think. Let it down gently.']],
+        k: 'escape', at: [-6, 2.4, 44], r: 6, time: 55, cp: [4, -14], label: 'Dome purge: reach the dropship on the south pad',
+        surge: { cap: 16, every: 0.55, mix: { runner: 1, walker: 0.4 } },
+        radio: [['ORIEL', 'KALO has ordered a sterilization purge of Tau-7. Fifty-five seconds. The dropship will not wait. I would run.']],
+        mid: [[0.5, 'WREN', 'Run, Shell! Don’t stop for them!']],
       },
     ],
     outro: [
       { cam: [10, 5, 30, -6, 3, 44], who: 'ORIEL', text: 'KALO thanks you for your contribution to the trial.' },
-      { cam: [40, 24, 40, 0, 2, 0], text: 'THE DROPSHIP’S AUTOPILOT DOES NOT TAKE YOU HOME. IT TAKES YOU DOWN THE SPOKE TO SECTOR 9, WHERE FORMULA 26 HAS BEEN ON SALE FOR 212 DAYS.' },
-      { cam: [40, 24, 40, 0, 2, 0], who: 'WREN', text: 'Sector 9 is where they sell it. Go and look at the queues, Shell. Look at what they’re queueing for.' },
+      { cam: [40, 24, 40, 0, 2, 0], text: 'BEHIND YOU THE PURGE ROLLS THROUGH THE DOME. THE RAIN TURNS TO STEAM. THE COHORT STANDS STILL AND LETS IT COME.' },
+      { cam: [40, 24, 40, 0, 2, 0], text: 'THE AUTOPILOT DOES NOT TAKE YOU HOME. IT TAKES YOU DOWN THE SPOKE TO SECTOR 9, WHERE FORMULA 26 HAS BEEN ON SALE FOR 212 DAYS.' },
+      { black: true, who: 'WREN', text: 'Sector 9 is where they sell it. Go and look at the queues, Shell. Look at what they’re queueing for.' },
     ],
   },
 
