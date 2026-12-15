@@ -87,7 +87,7 @@ export class UI {
 
   hud(s) {
     this.setText('h-wave', String(s.wave).padStart(2, '0'));
-    this.setText('h-left', String(s.left));
+    this.setText('h-left', String(s.left).padStart(2, '0'));
     this.setText('h-cred', s.credits.toLocaleString('en-US'));
     this.setText('h-kills', String(s.kills));
     this.setText('h-map', s.mapShort);
