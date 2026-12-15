@@ -11,7 +11,7 @@ export class ListNav {
       const li = e.target.closest('li');
       if (!li) return;
       const idx = this.items().indexOf(li);
-      if (idx >= 0) { this.set(idx); if (this.onPick) this.onPick(li); }
+      if (idx >= 0) { this.set(idx); if (this.onPick) this.onPick(li, e); }
     });
   }
   items() { return [...this.el.children]; }
@@ -75,7 +75,7 @@ export class UI {
 
   // ---------- settings ----------
   renderSettings(rows, sel) {
-    $('settings-items').innerHTML = rows.map((r) => `<li data-k="${r.k}"><span>${esc(r.label)}</span><span class="val">&larr; ${esc(r.value)} &rarr;</span></li>`).join('');
+    $('settings-items').innerHTML = rows.map((r) => `<li data-k="${r.k}"><span>${esc(r.label)}</span><span class="val"><i class="dec">&larr;</i>${esc(r.value)}<i class="inc">&rarr;</i></span></li>`).join('');
   }
 
   // ---------- HUD ----------

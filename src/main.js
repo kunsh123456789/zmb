@@ -176,7 +176,8 @@ const menuNav = new ListNav($('menu-items'), (li) => menuAction(li.dataset.act))
 const pauseNav = new ListNav($('pause-items'), (li) => pauseAction(li.dataset.act));
 const overNav = new ListNav($('over-items'), (li) => overAction(li.dataset.act));
 const shopNav = new ListNav($('shop-items'), (li) => shopBuy(li.dataset.u));
-const setNav = new ListNav($('settings-items'), () => changeSetting(1));
+// click the arrows to step a value down/up; click anywhere else on the row to step it up (wrapping round)
+const setNav = new ListNav($('settings-items'), (li, e) => changeSetting(e && e.target.closest('.dec') ? -1 : 1, !(e && e.target.closest('.inc'))));
 $('maps').addEventListener('click', (e) => {
   const c = e.target.closest('.map');
   if (c) { selectMap([...$('maps').children].indexOf(c)); }
@@ -226,7 +227,7 @@ function pauseAction(act) {
   if (act === 'resume') resume();
   else if (act === 'gfx') { settings.graphics = settings.graphics === 'rt' ? 'standard' : 'rt'; applyGraphics(); saveSettings(); }
   else if (act === 'settings') openSettings('paused');
-  else if (act === 'controls') { returnTo = 'paused'; state = 'controls'; ui.show('controls', true); }
+  else if (act === 'controls') { returnTo = 'paused'; state = 'controls'; ui.show('pause', false); ui.show('controls', true); }
   else if (act === 'quit') toMenu();
 }
 
@@ -257,19 +258,20 @@ function openSettings(from) {
   state = 'settings';
   ui.renderSettings(settingRows());
   setNav.set(0);
+  if (from === 'paused') ui.show('pause', false); // the pause sheet would otherwise sit on top of it
   ui.show('settings', true);
 }
-function changeSetting(d) {
+function changeSetting(d, wrap = false) {
   const k = settingRows()[setNav.i].k;
   if (k === 'graphics') { settings.graphics = settings.graphics === 'rt' ? 'standard' : 'rt'; applyGraphics(); }
-  else if (k === 'scale') { const i = SCALES.indexOf(settings.scale); settings.scale = SCALES[Math.max(0, Math.min(2, (i < 0 ? 2 : i) + d))]; pipe.setScale(settings.scale); onResize(); }
-  else if (k === 'sens') settings.sens = Math.round(Math.max(0.4, Math.min(2.5, settings.sens + d * 0.1)) * 10) / 10;
+  else if (k === 'scale') { const i = SCALES.indexOf(settings.scale); const j = (i < 0 ? 2 : i) + d; settings.scale = SCALES[wrap ? (j + 3) % 3 : Math.max(0, Math.min(2, j))]; pipe.setScale(settings.scale); onResize(); }
+  else if (k === 'sens') settings.sens = stepVal(settings.sens, d * 0.1, 0.4, 2.5, wrap);
   else if (k === 'look') { settings.look = settings.look === 'mouse' ? 'keys' : 'mouse'; if (settings.look === 'keys') releaseMouse(); }
-  else if (k === 'mouseSens') settings.mouseSens = Math.round(Math.max(0.2, Math.min(4, settings.mouseSens + d * 0.1)) * 10) / 10;
+  else if (k === 'mouseSens') settings.mouseSens = stepVal(settings.mouseSens, d * 0.1, 0.2, 4, wrap);
   else if (k === 'invertY') settings.invertY = !settings.invertY;
   else if (k === 'speedo') settings.speedo = !settings.speedo;
   else if (k === 'aimAssist') settings.aimAssist = !settings.aimAssist;
-  else if (k === 'volume') { settings.volume = Math.round(Math.max(0, Math.min(1, settings.volume + d * 0.1)) * 10) / 10; sound.setVolume(settings.volume); }
+  else if (k === 'volume') { settings.volume = stepVal(settings.volume, d * 0.1, 0, 1, wrap); sound.setVolume(settings.volume); }
   else if (k === 'music') { settings.music = !settings.music; sound.musicOn = settings.music; }
   sound.blip();
   saveSettings();
@@ -277,10 +279,17 @@ function changeSetting(d) {
   ui.renderSettings(settingRows());
   setNav.set(i);
 }
+// Step a value by d within [lo, hi]; with wrap, stepping past the top goes back to the bottom.
+function stepVal(v, d, lo, hi, wrap) {
+  let n = Math.round((v + d) * 10) / 10;
+  if (wrap && n > hi + 1e-6) n = lo;
+  return Math.round(Math.max(lo, Math.min(hi, n)) * 10) / 10;
+}
 function closeOverlay() {
   ui.show('settings', false);
   ui.show('controls', false);
   state = returnTo;
+  if (state === 'paused') { ui.show('pause', true); pauseNav.set(pauseNav.i); }
 }
 
 // ---------------------------------------------------------------- run / waves

@@ -92,6 +92,9 @@ kbd.wide { min-width: 5em; }
 .rows li { font-size: clamp(18px, 2vw, 24px); padding: 8px 12px; }
 .rows li .val { font: 700 14px var(--mono); color: var(--lime); display: flex; gap: 8px; align-items: center; }
 .rows li.sel .val { color: var(--cobalt); }
+.rows li .val i { font-style: normal; padding: 4px 8px; margin: -4px 0; cursor: pointer; }
+.rows li .val i:hover { background: var(--lime); color: var(--ink); }
+#settings, #controls { z-index: 5; }
 .keys { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 24px; }
 .keys div { display: flex; align-items: center; gap: 4px; font: 700 13px var(--mono); }
 .keys span { margin-left: 8px; color: #ccc; }

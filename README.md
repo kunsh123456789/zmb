@@ -14,11 +14,11 @@ Open `index.html` in a desktop browser. Chrome or Edge is recommended, and a ded
 | Right Shift | Aim down sights (hold). Right click also aims in mouse mode |
 | R | Reload |
 | 1 2 3 4 / Q | Pick a weapon / next weapon |
-| Left Shift | Sprint (hold) |
+| Left Shift | Sprint (hold). Tap it while moving to dash that way |
 | Space | Jump; again mid-air to double jump; next to a wall to wall jump (3 before landing). X also jumps |
 | C | Slide (keeps your speed). In the air: ground slam. Jump right after a slam lands to bounce high |
 | W (mid-air, along a wall) | Wall run |
-| V | Dash (2 charges, brief invulnerability). Jump during a dash for a long dash-jump |
+| V | Dash (2 charges, brief invulnerability). Jump during a dash for a long dash-jump. Tapping Left Shift while moving also dashes |
 | Z | Grapple (hold). Hooks walls and lime anchors, yanks husks to you, pulls you to brutes |
 | F | Flashlight |
 | G | Toggle ray tracing |

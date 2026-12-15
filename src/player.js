@@ -13,6 +13,7 @@ export const MV = {
   wallOut: 6.8, wallUp: 9.6, wallJumps: 3,
   wallRunMin: 9, wallRunTime: 2.0, wallRunGrav: 2.4, wallSlip: 0.45,
   dashSpeed: 24, dashTime: 0.16, dashCharges: 2, dashRecharge: 1.1,
+  shiftTap: 0.2, // a Left Shift press shorter than this (while moving) is a dash, longer is sprint
   step: 0.45, maxSpeed: 26,
   slamSpeed: 44, slamMin: 1.4, slamBounce: 0.35,
   hookAccel: 78, hookMax: 34, hookGrav: 0.3, hookTime: 3,
@@ -180,7 +181,13 @@ export class Player {
     if (jumpKey && !this.jumpHeld) this.jumpBuf = MV.buffer;
     if (!jumpKey && this.jumpCutOK && this.vy > 0) { this.vy *= MV.jumpCut; this.jumpCutOK = false; } // short hop
     this.jumpHeld = jumpKey;
-    const dashPress = dashKey && !this.dashHeld;
+    // tap Left Shift while moving = dash that way; hold it = sprint
+    const shiftKey = able && keys.has('ShiftLeft');
+    if (shiftKey && !this.shiftHeld) this.shiftDownT = 0;
+    if (shiftKey) this.shiftDownT += dt;
+    const shiftTap = !shiftKey && this.shiftHeld && this.shiftDownT < MV.shiftTap && len > 0;
+    this.shiftHeld = shiftKey;
+    const dashPress = (dashKey && !this.dashHeld) || shiftTap;
     this.dashHeld = dashKey;
     const slamPress = slideKey && !this.slideHeld && !this.grounded;
     const hookKey = able && keys.has('KeyZ');
