@@ -530,7 +530,7 @@ function handlePresses() {
     } else if (state === 'shop') {
       if (code === 'ArrowUp' || code === 'KeyW') { shopNav.move(-1); sound.blip(); }
       else if (code === 'ArrowDown' || code === 'KeyS') { shopNav.move(1); sound.blip(); }
-      else if ((code === 'Enter' || (code === 'Space' && performance.now() > spaceGuard)) && !repeat) shopBuy(shopNav.current.dataset.u);
+      else if ((code === 'Enter' || code === 'Space') && performance.now() > spaceGuard && !repeat) shopBuy(shopNav.current.dataset.u);
       else if (code === 'KeyN' && !repeat) shopBuy('deploy');
     } else if (state === 'over' && ui.isShown('over')) {
       if (code === 'ArrowUp' || code === 'KeyW') overNav.move(-1);
@@ -864,17 +864,22 @@ function cineNext() {
   if (!c) return;
   if (c.i >= 0 && ui.typing('cine-txt')) { ui.finishType('cine-txt'); return; }
   c.i++;
-  if (c.i >= c.pages.length) { const d = c.done; S.cine = null; d(); return; }
+  if (c.i >= c.pages.length) { endCine(); return; }
   const pg = c.pages[c.i];
   c.t = 0;
   if (pg.cam) c.cam = pg.cam;
   ui.cinePage(c.ch, pg);
   if (pg.who) sound.radio(pg.who); else sound.blip();
 }
-function cineSkip() {
+function cineSkip() { endCine(); }
+// close the letterbox before handing over: whatever comes next (HUD, shop, menu) must not sit under it
+function endCine() {
   const c = S.cine;
   if (!c) return;
   S.cine = null;
+  ui.show('cine', false);
+  $('cine-black').classList.remove('on');
+  spaceGuard = performance.now() + 600; // the key that ended the cutscene shouldn't also buy something
   c.done();
 }
 function updateCine(dt) {
