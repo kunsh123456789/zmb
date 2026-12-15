@@ -100,15 +100,15 @@ export function buildOutpost(renderer) {
 
   // ---- NORTH: stepped ruin with a shrine on top ----
   K.block(0, -46, 26, 18, 3, stone, { uvScale: 4, pcolor: '#5a6055' });
-  K.block(0, -46, 18, 12, 3, stone, { y0: 3, uvScale: 4, pcolor: '#5a6055' });
-  K.block(0, -46.5, 10, 7, 3, stone, { y0: 6, uvScale: 4, pcolor: '#5a6055' });
+  K.block(0, -46.5, 18, 11, 3, stone, { y0: 3, uvScale: 4, pcolor: '#5a6055' });
+  K.block(0, -47.5, 10, 5, 3, stone, { y0: 6, uvScale: 4, pcolor: '#5a6055' });
   K.stairs(0, -33, '-z', 4, 3, stoneDark);
-  K.stairs(0, -37, '-z', 3.5, 3, stoneDark, { y0: 3, run: 0.375 });
-  K.stairs(0, -40, '-z', 3, 3, stoneDark, { y0: 6, run: 0.375 });
-  for (const [x, z] of [[-2.6, -48.5], [2.6, -48.5], [-2.6, -44.5], [2.6, -44.5]]) B.box(x, 9, z, 0.7, 3.6, 0.7, stoneDark, { proxy: false });
-  K.slab(0, 13, -46.5, 7, 6, stone, {});
-  B.glow(0, 9.02, -46.5, 1.6, 0.05, 1.6, '#ff8a3a', 6, { proxy: false });
-  B.pointLight(0xff8a3a, 70, 18, 0, 10.5, -46.5, {});
+  K.stairs(0, -37, '-z', 3.5, 3, stoneDark, { y0: 3 });
+  K.stairs(0, -41, '-z', 3, 3, stoneDark, { y0: 6 });
+  for (const [x, z] of [[-2.6, -49.4], [2.6, -49.4], [-2.6, -45.6], [2.6, -45.6]]) B.box(x, 9, z, 0.7, 3.6, 0.7, stoneDark, { proxy: false });
+  K.slab(0, 13, -47.5, 7, 5, stone, {});
+  B.glow(0, 9.02, -47.5, 1.6, 0.05, 1.6, '#ff8a3a', 6, { proxy: false });
+  B.pointLight(0xff8a3a, 70, 18, 0, 10.5, -47.5, {});
   // broken ruin walls flanking it: wall-run lanes
   for (const sx of [-1, 1]) {
     B.box(sx * 18, 0, -50, 1, 6, 12, stone, { uvScale: 4, pcolor: '#5a6055' });
@@ -117,7 +117,7 @@ export function buildOutpost(renderer) {
   }
   for (const [x, z, h] of [[-8, -30, 2.2], [9, -31, 1.4], [-30, -40, 3.5], [30, -38, 2.6]]) K.block(x, z, 1.4, 1.4, h, stoneDark, { proxy: false });
   K.pad(-8, -26, 0, 20, -13);
-  K.anchor(0, 18, -46.5); K.anchor(-14, 11, -46); K.anchor(14, 11, -46);
+  K.anchor(0, 18, -47.5); K.anchor(-14, 11, -46); K.anchor(14, 11, -46);
 
   // ---- WEST: research labs joined by a rooftop route ----
   const labs = [[-43, -14, 12, 9], [-46, 4, 9, 12], [-41, 22, 12, 9]];
@@ -152,7 +152,7 @@ export function buildOutpost(renderer) {
   for (const [x, z] of [[33.5, -1.6], [33.5, 1.6], [56.5, -1.6], [56.5, 1.6]]) B.box(x, 0, z, 1, 12, 1, steel, { pcolor: '#303338' });
   K.slab(45, 12.6, 0, 25, 4, lime, { pcolor: '#b8e800' });
   B.box(45, 12.6, -1.9, 25, 1, 0.1, steel, { collide: false, proxy: false });
-  K.pad(29, 0, 4, 29, 0);
+  K.pad(26, 0, 6, 29, 0);
   K.anchor(45, 18, 0); K.anchor(36, 11, -26); K.anchor(52, 12, 18);
   K.boost(44, -20, 12, false);
   B.pointLight(0xe6f0ff, 90, 30, 45, 11.5, 0, {});
