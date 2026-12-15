@@ -3,14 +3,16 @@
 import * as THREE from 'three';
 
 export function makeKit(B) {
-  const pads = [], boosts = [], anchors = [];
+  const pads = [], boosts = [], anchors = [], belts = [];
+  let beltTex = null;
+  const beltMats = [];
   const padBase = new THREE.MeshStandardMaterial({ color: 0x141416, roughness: 0.4, metalness: 0.5 });
   const anchorGeo = new THREE.OctahedronGeometry(0.42, 0);
   const anchorMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(1.6, 2.2, 0.2) });
   const ringGeo = new THREE.TorusGeometry(0.75, 0.04, 6, 32);
 
   const K = {
-    pads, boosts, anchors,
+    pads, boosts, anchors, belts,
 
     // Solid block resting on y0 with its top walkable (rooftops, crates, plinths).
     block(x, z, w, d, h, mat, o = {}) {
@@ -84,6 +86,28 @@ export function makeKit(B) {
       boosts.push({ minX: x - w / 2, maxX: x + w / 2, minZ: z - d / 2, maxZ: z + d / 2, y });
     },
 
+    // Conveyor belt surface at height y; carries anything standing on it along +x / +z (negative speed reverses).
+    belt(x, z, len, alongZ, { y = 0, speed = 3, w = 1.6 } = {}) {
+      if (!beltTex) {
+        const c = document.createElement('canvas'); c.width = 64; c.height = 64;
+        const g = c.getContext('2d');
+        g.fillStyle = '#141416'; g.fillRect(0, 0, 64, 64);
+        g.fillStyle = '#2a2a2e'; for (let i = 0; i < 4; i++) g.fillRect(i * 16, 0, 6, 64);
+        g.fillStyle = '#ff1f7a'; g.fillRect(0, 0, 3, 64);
+        beltTex = new THREE.CanvasTexture(c); beltTex.colorSpace = THREE.SRGBColorSpace;
+        beltTex.wrapS = beltTex.wrapT = THREE.RepeatWrapping;
+      }
+      const t = beltTex.clone(); t.needsUpdate = true;
+      t.repeat.set(len / 1.2, 1);
+      if (alongZ) t.rotation = Math.PI / 2;
+      const mat = new THREE.MeshStandardMaterial({ map: t, roughness: 0.55, metalness: 0.4 });
+      const m = new THREE.Mesh(new THREE.PlaneGeometry(alongZ ? w : len, alongZ ? len : w), mat);
+      m.rotation.x = -Math.PI / 2; m.position.set(x, y + 0.015, z); m.receiveShadow = true; B.add(m);
+      beltMats.push({ t, speed: speed / 1.2 * (alongZ ? -1 : -1) });
+      const hw = (alongZ ? w : len) / 2, hd = (alongZ ? len : w) / 2;
+      belts.push({ minX: x - hw, maxX: x + hw, minZ: z - hd, maxZ: z + hd, y, vx: alongZ ? 0 : speed, vz: alongZ ? speed : 0 });
+    },
+
     // Grapple anchor: glowing lime diamond with a spinning ring.
     anchor(x, y, z) {
       const m = new THREE.Mesh(anchorGeo, anchorMat);
@@ -97,6 +121,7 @@ export function makeKit(B) {
 
   B.update((dt, t) => {
     for (const a of anchors) { a.m.rotation.y = t * 1.5; a.r.rotation.x = t * 0.8; a.r.rotation.y = t * 0.5; }
+    for (const b of beltMats) b.t.offset.x = (b.t.offset.x + b.speed * dt) % 1;
     for (const p of pads) p.mesh.material.color.set(p.col).multiplyScalar(4 + Math.sin(t * 6 + p.x) * 2.5);
   });
   return K;

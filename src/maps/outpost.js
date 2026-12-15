@@ -116,7 +116,7 @@ export function buildOutpost(renderer) {
     B.box(sx * 24, 0, -44, 1, 7, 10, stone, { uvScale: 4, pcolor: '#5a6055' });
   }
   for (const [x, z, h] of [[-8, -30, 2.2], [9, -31, 1.4], [-30, -40, 3.5], [30, -38, 2.6]]) K.block(x, z, 1.4, 1.4, h, stoneDark, { proxy: false });
-  K.pad(-8, -26, 0, 20, -13);
+  K.pad(-8, -26, 0, 26, -13);
   K.anchor(0, 18, -47.5); K.anchor(-14, 11, -46); K.anchor(14, 11, -46);
 
   // ---- WEST: research labs joined by a rooftop route ----
@@ -133,7 +133,7 @@ export function buildOutpost(renderer) {
   K.catwalk(-43.5, 10, -43.5, 17.5, 8, 2.6, steel, { legs: 2, railMat: steel });
   B.box(-46, 8, 4, 0.4, 9, 0.4, steel, { proxy: false }); // antenna
   K.anchor(-46, 19, 4); K.anchor(-41, 13, 22);
-  K.pad(-30, 26, -6, 17, -2);
+  K.pad(-30, 24, -7, 24, 0);
   K.boost(-34, 4, 10, true);
   B.pointLight(0xc8ff00, 55, 20, -38, 10, 4, {});
 
@@ -177,7 +177,7 @@ export function buildOutpost(renderer) {
     B.glow(x, 4.5, z, 1.2, 0.04, 1.2, '#c8ff00', 3, { proxy: false });
   }
   for (const x of [-34, -20, 14, 30]) B.box(x, 0, 55, 10, 4, 1.2, stone, { uvScale: 4, pcolor: '#5a6055' });
-  K.pad(10, 32, 2, 15, 6);
+  K.pad(8, 38, -7, 18, 0);
   K.anchor(-6, 12, 44); K.anchor(21, 11, 43);
   B.pointLight(0x3a4cff, 60, 22, -6, 7, 44, {});
   // landing lights

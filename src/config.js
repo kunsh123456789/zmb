@@ -80,7 +80,7 @@ export function waveRoster(w) {
     list,
     hpScale: 1 + (w - 1) * 0.09,
     speedScale: 1 + Math.min(0.25, (w - 1) * 0.015),
-    maxAlive: Math.min(12 + w * 2, 32),
+    maxAlive: Math.min(14 + w * 2, 36),
     interval: Math.max(0.35, 1.5 - w * 0.08),
   };
 }
@@ -104,10 +104,10 @@ export function upgradeCost(u, level) {
 }
 
 export const MAPS = [
-  { id: 'outpost', name: 'OUTPOST TAU-7', sub: 'Rainforest research site', code: '809', weather: 'Heavy rain / lightning' },
-  { id: 'city', name: 'SECTOR 9', sub: 'Drowned neon district', code: '465', weather: 'Rain / neon haze' },
-  { id: 'station', name: 'DECK 03', sub: 'Orbital hangar ring', code: '772', weather: 'Vacuum / alarm lights' },
-  { id: 'plant', name: 'PLANT 26', sub: 'Ration processing hall', code: '026', weather: 'Sterile / pink light' },
+  { id: 'outpost', name: 'OUTPOST TAU-7', sub: 'Jungle compound: ruin, labs, crane yard', code: '809', weather: 'Heavy rain / lightning' },
+  { id: 'city', name: 'SECTOR 9', sub: 'Neon district: rooftops, rail line, garage', code: '465', weather: 'Rain / neon haze' },
+  { id: 'station', name: 'DECK 03', sub: 'Orbital hangar: catwalks, freighter', code: '772', weather: 'Vacuum / alarm lights' },
+  { id: 'plant', name: 'PLANT 26', sub: 'Ration plant: conveyors, vats, crane', code: '026', weather: 'Sterile / pink light' },
 ];
 
 export const DEFAULT_SETTINGS = {

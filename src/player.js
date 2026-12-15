@@ -73,7 +73,7 @@ export class Player {
     this.slamming = false; this.slamFrom = 0; this.slamBounceT = 0; this.slamH = 0;
     this.hook = null; this.hookHeld = false;
     this.padCD = 0; this.onBoost = false;
-    this.pads = this.pads || null; this.boosts = this.boosts || null;
+    this.pads = this.pads || null; this.boosts = this.boosts || null; this.belts = this.belts || null;
   }
 
   // Grapple: pull toward a world point. `target` may be an object with a .pos to follow.
@@ -304,6 +304,14 @@ export class Player {
         ev.boost = true;
       }
       this.onBoost = on;
+    }
+    // conveyor belts carry you along
+    if (this.belts && this.grounded) {
+      for (const b of this.belts) {
+        if (Math.abs(this.pos.y - b.y) < 0.3 && this.pos.x > b.minX && this.pos.x < b.maxX && this.pos.z > b.minZ && this.pos.z < b.maxZ) {
+          this.pos.x += b.vx * dt; this.pos.z += b.vz * dt; break;
+        }
+      }
     }
 
     // ----- ground slam: crouch in the air -----

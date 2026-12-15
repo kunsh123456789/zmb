@@ -55,7 +55,12 @@ Menus also use the keyboard: arrow keys to navigate, Enter or Space to confirm, 
 
 ## Content
 
-- **4 maps:** OUTPOST TAU-7 (rainforest research site, rain and lightning), SECTOR 9 (drowned neon city), DECK 03 (orbital hangar) and PLANT 26 (pink ration-processing hall).
+- **4 large maps** (about 105–125 m across), each built in districts on several levels, with stairs, rooftops, catwalks, launch pads, speed strips and grapple anchors:
+  - **OUTPOST TAU-7:** a rainforest compound in rain and lightning. A stepped ruin with a shrine on top, research labs joined by rooftop catwalks, a container yard under a 12 m gantry crane, and a raised helipad with a dropship.
+  - **SECTOR 9:** a drowned neon district. Fire escapes up to the rooftops, a walkable overpass with ramps at both ends, an elevated rail line with a station and parked trains, a two-deck parking garage and a wall-run alley.
+  - **DECK 03:** a 112 m orbital hangar with a 22 m ceiling. A catwalk ring at 8 m, a bridge across the bay at 14 m, a freighter whose spine you can run along, a cargo mezzanine and a control tower, all in front of a wall of windows to space.
+  - **PLANT 26:** a pink ration-processing hall. Raised conveyor lines that carry you along, vats joined by catwalks, an office mezzanine, a racked warehouse, a packaging tower and an overhead crane.
+- **Husks follow you up.** They walk on raised surfaces, drop off edges, gather at the foot of whatever you're standing on and leap up after you. Waves spawn out of sight, mostly 15–40 m away.
 - **4 zombie types:**
   - Husk: a walker.
   - Sprinter: fast and fragile.

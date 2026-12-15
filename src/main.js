@@ -96,6 +96,7 @@ function loadMap(id) {
   sound.setAmbience(map.ambience);
   player.pads = map.pads || null;
   player.boosts = map.boosts || null;
+  player.belts = map.belts || null;
   applyGraphics();
 }
 
