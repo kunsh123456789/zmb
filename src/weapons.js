@@ -384,9 +384,11 @@ export class Arsenal {
     const aimE = this.aim * this.aim * (3 - 2 * this.aim); // smoothstep
     p.aim = aimE; p.aimFov = st.adsFov; p.aiming = this.aimHeld;
 
-    // sprint pose blocks firing until the gun comes up
-    const sprinting = p.sprinting && !this.aimHeld && !(firing && this.sprint < 0.5);
-    this.sprint += ((sprinting ? 1 : 0) - this.sprint) * (1 - Math.exp(-dt * (sprinting ? 9 : 22)));
+    // sprint pose lowers the gun; pulling the trigger snaps it up (you keep sprinting) and it stays up
+    // for a moment after the last shot so it doesn't bob between taps
+    this.fireHold = firing ? 0.35 : Math.max(0, (this.fireHold || 0) - dt);
+    const sprinting = p.sprinting && !this.aimHeld && this.fireHold <= 0;
+    this.sprint += ((sprinting ? 1 : 0) - this.sprint) * (1 - Math.exp(-dt * (sprinting ? 9 : 30)));
 
     // shotgun: pulling the trigger with shells loaded interrupts the reload
     if (firing && this.reloadKind === 'shell' && this.ammo[this.current] > 0 && this.shellsIn > 0) this.cancelReload();
