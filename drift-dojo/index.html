@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Drift Dojo</title>
-<meta name="claude:search" content="Drift Dojo is an arcade badminton game where a kung fu master rides a remote control car. Drive around a red lacquer court in a night-time dojo, strike the shuttlecock with palms, chops, flying kicks and drifting whirlwind shots, and charge chi for a flaming dragon smash. Play one player against the monk Brother Pebble or two players on one keyboard.">
+<meta name="claude:search" content="Drift Dojo is an arcade badminton game where a kung fu master rides a remote control car. Drive around a red lacquer court in a night-time dojo, strike the shuttlecock with palms, chops, flying kicks and drifting whirlwind shots, charge chi for a flaming dragon smash, or drive under the net to punch and ram your opponent off his car. Play one player against the monk Brother Pebble or two players on one keyboard.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Ma+Shan+Zheng&family=Nunito:wght@400;700;800&display=swap" rel="stylesheet">
@@ -57,7 +57,7 @@ footer button{min-height:44px;font-size:15px;padding:6px 14px}
     <div class="ov" id="menu">
       <div class="card">
         <h2>Choose your match</h2>
-        <p>First to 11 points, win by 2. Drive to the shuttle's shadow, then strike.</p>
+        <p>First to 11 points, win by 2. Drive to the shuttle's shadow, then strike. Or drive under the net and beat him up.</p>
         <div class="btns">
           <button id="bSolo">Play Brother Pebble</button>
           <button id="bDuo" class="alt">Two players, one keyboard</button>
@@ -95,7 +95,8 @@ footer button{min-height:44px;font-size:15px;padding:6px 14px}
       <div class="box"><h4>Chop</h4><p>Hit while backing away from the net. A soft drop shot that falls just over the net.</p></div>
       <div class="box"><h4>Whirlwind</h4><p>Hit while holding drift. The shuttle curves sideways in the air, toward the way you're spinning.</p></div>
       <div class="box"><h4>Dragon smash</h4><p>Perfect hits and long rallies fill your chi. When it's full, press chi: your next hit is a flaming shot that barely slows down.</p></div>
-      <div class="box"><h4>Timing</h4><p>Strike when the shuttle is close to your master at about head height for a Perfect. At the edge of your reach you'll scuff it.</p></div>
+      <div class="box"><h4>Brawl</h4><p>Drive under the net to his side and press strike next to him to punch. Three hits in a row (or ramming him at full speed) knock him off his car. While he's dizzy or knocked out he can't return the shuttle. Your own court is empty while you're over there, and he shoves back if you hang around.</p></div>
+      <div class="box"><h4>Timing</h4><p>Strike when the shuttle is close to your master at about head height for a Perfect. Pressing a little early is fine: your swing waits for the shuttle. Scuffed hits still clear the net.</p></div>
     </div>
   </section>
 
@@ -106,7 +107,7 @@ footer button{min-height:44px;font-size:15px;padding:6px 14px}
         <h4>One player</h4>
         <dl>
           <dt>Drive</dt><dd><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> or arrow keys</dd>
-          <dt>Strike / serve</dt><dd><kbd>Space</kbd> or <kbd>Enter</kbd></dd>
+          <dt>Strike / serve / punch</dt><dd><kbd>Space</kbd> or <kbd>Enter</kbd></dd>
           <dt>Drift</dt><dd><kbd>Shift</kbd> (hold)</dd>
           <dt>Chi</dt><dd><kbd>E</kbd> or <kbd>/</kbd></dd>
           <dt>Aim</dt><dd>Hold left or right as you strike</dd>
@@ -180,6 +181,8 @@ const sfx={
   land(){noise(.06,.2,'lowpass',900)},
   point(){[196,294,392].forEach((f,i)=>tone(f,f*.98,1.3-i*.25,'sine',.22-i*.05))},
   roar(){tone(420,70,.8,'sawtooth',.16);noise(.7,.25,'lowpass',800)},
+  punch(){noise(.12,.6,'lowpass',700,1);tone(220,55,.16,'square',.22)},
+  ko(){tone(700,90,.7,'triangle',.25);[1046,1318,1568].forEach((f,i)=>tone(f,f,.25,'sine',.08,.15+i*.09))},
   win(){[392,523,659,784].forEach((f,i)=>tone(f,f,.5,'triangle',.18,i*.12))},
 };
 function startEngines(n){stopEngines();if(!AC)return;for(let i=0;i<n;i++){const o=AC.createOscillator(),f=AC.createBiquadFilter(),g=AC.createGain();o.type='sawtooth';o.frequency.value=80;f.type='lowpass';f.frequency.value=900;g.gain.value=0;o.connect(f);f.connect(g);g.connect(OUT);o.start();engines.push({o,g})}}
@@ -190,7 +193,7 @@ function setMute(m){muted=m;if(OUT)OUT.gain.value=m?0:.55;$('#bMute').textConten
 const KINDS={
   buggy:{max:7.6,acc:28,turn:9.5,grip:13,top:.38,body:[242,177,52],trim:[205,38,28],dark:[46,32,28],wheel:{f:.36,r:.34,hl:.13,hw:.075,h:.25}},
   cobalt:{max:7.6,acc:28,turn:9.5,grip:13,top:.38,body:[62,112,228],trim:[246,236,215],dark:[30,34,52],wheel:{f:.36,r:.34,hl:.13,hw:.075,h:.25}},
-  monster:{max:6.6,acc:22,turn:7.8,grip:10,top:.7,body:[124,74,182],trim:[242,177,52],dark:[40,30,46],wheel:{f:.36,r:.37,hl:.18,hw:.1,h:.38}},
+  monster:{max:6.4,acc:21,turn:7.8,grip:10,top:.7,mass:1.4,body:[124,74,182],trim:[242,177,52],dark:[40,30,46],wheel:{f:.36,r:.37,hl:.18,hw:.1,h:.38}},
 };
 const LOOKS={
   you:{name:'You',gi:'#d22a1f',sash:'#f2b134',pants:'#231615',skin:'#e7b48a',hair:'#1b1210',band:'#f2b134'},
@@ -200,7 +203,7 @@ const LOOKS={
   pebble:{name:'Brother Pebble',gi:'#f08a24',sash:'#8c2b16',pants:'#8c2b16',skin:'#d9a57b',bald:true,beard:'#ece6da'},
 };
 const AIS={
-  pebble:{react:.2,err:.32,judge:.72,trig:[.42,1.2],smashP:.18,w:{palm:.7,chop:.22,whirl:.08},chi:.7},
+  pebble:{react:.22,err:.34,judge:.7,trig:[.45,1.15],smashP:.12,w:{palm:.7,chop:.22,whirl:.08},chi:.45},
   lotus:{react:.13,err:.18,judge:.85,trig:[.35,.95],smashP:.6,w:{palm:.45,chop:.3,whirl:.25},chi:1},
 };
 const KEYS={
@@ -218,7 +221,7 @@ let parts=[],pops=[],skids=[];
 
 function mkPlayer(side,ctrl,look,kind,ai){
   return{side,ctrl,look:LOOKS[look],kind:KINDS[kind],kname:kind,ai:ai?AIS[ai]:null,x:0,y:side?-4.6:4.6,a:side?Math.PI/2:-Math.PI/2,vx:0,vy:0,yaw:0,slip:0,drift:false,
-    swingT:0,cd:0,hitDone:false,kick:false,jumpT:0,lean:0,pvx:0,chi:0,armed:false,score:0,plan:null,serveT:0,inp:{ix:0,iy:0},rear:null,aimSide:0};
+    swingT:0,cd:0,hitDone:false,kick:false,jumpT:0,lean:0,pvx:0,chi:0,armed:false,score:0,plan:null,serveT:0,inp:{ix:0,iy:0},rear:null,aimSide:0,ready:0,stun:0,ko:0,koT:0,koFrom:null,koTo:null,combo:0,comboT:0,annoy:0};
 }
 function setup(m){
   mode=m;
@@ -229,7 +232,7 @@ function setup(m){
   if(m!=='demo'){initAudio();startEngines(m==='duo'?2:1)}else stopEngines();
 }
 function resetPoint(){
-  for(const p of players){p.x=0;p.y=p.side?-4.6:4.6;p.vx=p.vy=0;p.a=p.side?Math.PI/2:-Math.PI/2;p.plan=null;p.serveT=0;p.swingT=0;p.jumpT=0;p.rear=null}
+  for(const p of players){p.x=0;p.y=p.side?-4.6:4.6;p.vx=p.vy=0;p.a=p.side?Math.PI/2:-Math.PI/2;p.plan=null;p.serveT=0;p.swingT=0;p.jumpT=0;p.rear=null;p.stun=0;p.ko=0;p.combo=0;p.ready=0}
   Object.assign(sh,{held:true,dead:false,netted:false,fire:false,curve:0,dm:1,last:-1,path:null,land:null,trail:[],vx:0,vy:0,vz:0});
   rally=0;state='serve';banner=null;taps.clear();
 }
@@ -297,15 +300,18 @@ const SHOTS={
   dragon:{name:'Dragon smash',elev:-7,d:[4,5.8]},
   serve:{name:'Serve',elev:55,d:[4.6,6]},
 };
-function quality(dist,z){return dist/REACH*.9+Math.abs(z-1.45)/1.5}
+const reachOf=p=>p.ctrl==='ai'?REACH:1.75;
+function quality(dist,z,r=REACH){return dist/r*.9+Math.abs(z-1.45)/1.5}
 function launch(p,type,q,txIn){
   const dir=p.side?1:-1,S=SHOTS[type];
   let depth=rand(S.d[0],S.d[1]),tx=txIn,elev=S.elev,curve=0,dm=1,clear=true;
   if(type==='smash'&&q==='perfect')elev=-14;
   if(type==='dragon'){dm=.3;if(sh.z<1.7)elev=4}
-  if(type==='whirl'){const sg=Math.abs(p.yaw)>.5?Math.sign(p.yaw):(Math.random()<.5?-1:1);curve=7*sg*-dir;tx-=sg*-dir*1.1}
+  if(type==='whirl'){const sg=Math.abs(p.yaw)>.5?Math.sign(p.yaw):(Math.random()<.5?-1:1);curve=7*sg*-dir}
+  const hum=p.ctrl!=='ai';
   if(q==='good'){depth+=rand(-.6,.5);tx+=rand(-.5,.5)}
-  if(q==='scuffed'){depth=rand(1.2,5.2);tx+=rand(-1.3,1.3);elev=rand(14,58);curve=0;dm=1;clear=false}
+  if(q==='scuffed'){if(hum){depth=rand(2.6,4.6);tx*=.5;elev=rand(32,50);curve=0;dm=1}else{depth=rand(1.2,5.2);tx+=rand(-1.3,1.3);elev=rand(14,58);curve=0;dm=1;clear=false}}
+  if(hum){tx=clamp(tx,-2.15,2.15);depth=clamp(depth,1.1,6.15)}
   tx=clamp(tx,-3.2,3.2);
   const v=aimShot({x:sh.x,y:sh.y,z:sh.z},tx,dir*depth,elev,curve,dm,clear);
   Object.assign(sh,{vx:v.x,vy:v.y,vz:v.z,curve,dm,fire:type==='dragon',last:p.side,held:false,netted:false,type});
@@ -334,12 +340,12 @@ function tryHit(p){
   if(sh.held||sh.dead||sh.last===p.side)return;
   if((p.side===0)!==(sh.y>0))return;
   const dist=Math.hypot(sh.x-p.x,sh.y-p.y),z=sh.z;
-  if(dist>REACH||z<.12||z>3.1)return;
-  const qv=quality(dist,z),q=qv<.7?'perfect':qv<1.15?'good':'scuffed';
+  const rc=reachOf(p);if(dist>rc||z<.12||z>3.1)return;
+  const qv=quality(dist,z,rc),q=qv<.7?'perfect':qv<1.15?'good':'scuffed';
   let type=p.ctrl==='ai'?aiType(p):classify(p);
   if(p.armed){type='dragon';p.armed=false}
   let tx;
-  if(p.ctrl==='ai'){const o=players[1-p.side];tx=Math.random()<.6?-Math.sign(o.x||rand(-1,1))*rand(.9,2.1):rand(-2,2)}
+  if(p.ctrl==='ai'){const o=players[1-p.side];tx=Math.random()<.35?-Math.sign(o.x||rand(-1,1))*rand(.6,1.8):rand(-1.8,1.8)}
   else{const ix=p.inp.ix;tx=ix?ix*rand(1.7,2.2):rand(-.7,.7)}
   const hz=sh.z;launch(p,type,q,tx);
   p.hitDone=true;rally++;
@@ -376,6 +382,8 @@ function makePlan(p){
 let sinceHit=0;
 function aiInput(p){
   const A=p.ai,mine=p.side?-1:1;let tx=0,ty=mine*3.6,hit=false,chi=false;
+  const foe=players[1-p.side],fd=Math.hypot(foe.x-p.x,foe.y-p.y);
+  if(fd<1.5&&foe.ko<=0&&p.stun<=0&&p.ko<=0){p.annoy+=DT;if(p.annoy>.9&&p.cd<=0){p.annoy=0;punch(p,foe,.7)}}else p.annoy=Math.max(0,p.annoy-DT);
   if(state==='serve'&&server===p.side){p.serveT+=DT;if(p.serveT>1)hit=true;tx=p.x;ty=p.y}
   if(state==='rally'&&sh.last!==p.side&&!sh.held){
     if(!p.plan||p.plan.id!==hitId)p.plan=makePlan(p);
@@ -401,7 +409,7 @@ function aiInput(p){
 function updCar(p,inp,dt){
   const K=p.kind,m=Math.min(1,Math.hypot(inp.ix,inp.iy));
   p.drift=!!inp.drift;
-  const turn=K.turn*(p.drift?1.6:1);
+  const hum=p.ctrl!=='ai',turn=K.turn*(p.drift?1.6:1)*(hum?1.35:1);
   let yaw=0;
   if(m>.05){
     const want=Math.atan2(inp.iy,inp.ix),d=angD(want,p.a),st=Math.sign(d)*Math.min(Math.abs(d),turn*dt);
@@ -412,12 +420,12 @@ function updCar(p,inp,dt){
   p.yaw=yaw;
   const fx=Math.cos(p.a),fy=Math.sin(p.a);
   let vf=p.vx*fx+p.vy*fy,vl=-p.vx*fy+p.vy*fx;
-  vl*=Math.exp(-(p.drift?1.6:K.grip)*dt);
-  vf*=Math.exp(-(m>.05?.6+(1-m)*4.4:(p.drift?.9:5))*dt);
+  vl*=Math.exp(-(p.drift?1.6:K.grip+(hum?4:0))*dt);
+  vf*=Math.exp(-(m>.05?.6+(1-m)*4.4:(p.drift?.9:hum?8:5))*dt);
   const sp=Math.hypot(vf,vl);if(sp>K.max){vf*=K.max/sp;vl*=K.max/sp}
   p.vx=vf*fx-vl*fy;p.vy=vf*fy+vl*fx;p.slip=Math.abs(vl);
   p.x+=p.vx*dt;p.y+=p.vy*dt;
-  const y0=p.side?-9:.65,y1=p.side?-.65:9;
+  const y0=-9,y1=9;
   if(p.x<-4.6){p.x=-4.6;p.vx=Math.abs(p.vx)*.3}if(p.x>4.6){p.x=4.6;p.vx=-Math.abs(p.vx)*.3}
   if(p.y<y0){p.y=y0;p.vy=Math.abs(p.vy)*.3}if(p.y>y1){p.y=y1;p.vy=-Math.abs(p.vy)*.3}
   const ax=(p.vx-p.pvx)/dt;p.pvx=p.vx;p.lean+=(clamp(-ax*.012,-.3,.3)-p.lean)*.08;
@@ -435,6 +443,36 @@ function updCar(p,inp,dt){
 function spark(x,y,z,n,col,spd,life){for(let i=0;i<n;i++){const a=Math.random()*6.283,b=rand(-.3,1.1),v=spd*rand(.4,1);parts.push({x,y,z,vx:Math.cos(a)*Math.cos(b)*v,vy:Math.sin(a)*Math.cos(b)*v,vz:Math.sin(b)*v+1,life,max:life,col,size:rand(.03,.07),grav:1})}}
 function pop(text,x,y,z,col,size=1){pops.push({text,x,y,z,t:1.1,col,size})}
 
+// ---------- brawl ----------
+const WORDS=['POW!','BAM!','WHACK!','THWACK!','HI-YAH!','BONK!'];
+function punch(p,o,power=1){
+  p.swingT=.3;p.cd=.28;p.kick=Math.random()<.4;if(p.kick)p.jumpT=.38;
+  const dx=o.x-p.x,dy=o.y-p.y,d=Math.hypot(dx,dy)||1,nx=dx/d,ny=dy/d;
+  o.vx+=nx*6*power;o.vy+=ny*6*power;o.stun=Math.max(o.stun,1.1*power);o.combo++;o.comboT=2.4;o.lean=nx>0?.5:-.5;o.plan=null;
+  p.chi=Math.min(100,p.chi+(p.ai?4:8));
+  spark(o.x,o.y,o.kind.top+1,16,'#f2b134',4,.5);sfx.punch();shake(6,.2);if(!reduce)freeze=.04;
+  if(o.combo>=3)knockOut(o,nx,ny);else pop(power<1?'Shove!':WORDS[Math.random()*WORDS.length|0],o.x,o.y,o.kind.top+1.6,'#f6ead7',1.3);
+}
+function knockOut(o,nx,ny){
+  o.combo=0;o.ko=3.5;o.koT=0;o.stun=0;o.koDir=nx>=0?1:-1;
+  o.koFrom={x:o.x,y:o.y};o.koTo={x:clamp(o.x+nx*1.7,-4.4,4.4),y:clamp(o.y+ny*1.7,-8.8,8.8)};
+  pop('K.O.!',o.x,o.y,o.kind.top+2,'#ff6a1a',1.9);sfx.ko();shake(10,.3);
+}
+function bump(){
+  const A=players[0],B=players[1];if(!A||!B)return;
+  const dx=B.x-A.x,dy=B.y-A.y,d=Math.hypot(dx,dy),RR=1.05;
+  if(d>=RR||d<1e-4)return;
+  const nx=dx/d,ny=dy/d,ov=RR-d,ma=A.kind.mass||1,mb=B.kind.mass||1;
+  A.x-=nx*ov*mb/(ma+mb);A.y-=ny*ov*mb/(ma+mb);B.x+=nx*ov*ma/(ma+mb);B.y+=ny*ov*ma/(ma+mb);
+  const va=A.vx*nx+A.vy*ny,vb=-(B.vx*nx+B.vy*ny),rv=va+vb;
+  if(rv<=0)return;
+  const j=1.5*rv/(1/ma+1/mb);A.vx-=j/ma*nx;A.vy-=j/ma*ny;B.vx+=j/mb*nx;B.vy+=j/mb*ny;
+  if(rv>4.5){const [r,v]=va>=vb?[A,B]:[B,A];if(v.ko<=0){v.stun=Math.max(v.stun,.9);v.combo++;v.comboT=2.4;v.plan=null;
+    spark(v.x,v.y,.6,12,'#f2b134',3,.4);sfx.punch();shake(5,.2);r.chi=Math.min(100,r.chi+6);
+    if(v.combo>=3)knockOut(v,v===B?nx:-nx,v===B?ny:-ny);else pop('RAM!',v.x,v.y,v.kind.top+1.5,'#f6ead7',1.3)}}
+}
+const ownSide=p=>(p.side===0)===(p.y>0);
+
 // ---------- rally flow ----------
 function endRally(win,reason){
   const p=players[win];p.score++;server=win;state='point';timer=1.8;sh.dead=true;sh.path=null;
@@ -445,7 +483,7 @@ function endRally(win,reason){
 }
 function finishMatch(){
   if(mode==='demo'){setup('demo');return}
-  state='over';stopEngines();sfx.win();
+  state='over';banner=null;stopEngines();sfx.win();
   const w=players[winner],a=players[0].score,b=players[1].score;
   $('#oTitle').textContent=mode==='solo'?(winner===0?'You beat Brother Pebble':'Brother Pebble wins'):w.look.name+' wins';
   $('#oSub').textContent=`${Math.max(a,b)} to ${Math.min(a,b)}`;
@@ -456,21 +494,28 @@ function step(dt){
   clock+=dt;sinceHit+=dt;
   if(freeze>0){freeze-=dt;return}
   for(const p of players){
-    const inp=p.ctrl==='ai'?aiInput(p):readKeys(p);p.inp=inp;
-    if(state==='over'){inp.ix=inp.iy=0}
+    let inp=p.ctrl==='ai'?aiInput(p):(window.DD.bot?window.DD.bot(p):readKeys(p));
+    if(state==='over'||p.stun>0||p.ko>0)inp={ix:0,iy:0,hit:false,drift:false,chi:false};p.inp=inp;
     updCar(p,inp,dt);
     if(inp.chi&&p.chi>=100&&!p.armed&&state!=='over'){p.armed=true;p.chi=0;sfx.roar();pop('Chi ready: next hit is a dragon smash',p.x,p.y,1.9,'#ff6a1a',.8)}
-    p.swingT=Math.max(0,p.swingT-dt);p.cd=Math.max(0,p.cd-dt);p.jumpT=Math.max(0,p.jumpT-dt);
+    p.swingT=Math.max(0,p.swingT-dt);p.cd=Math.max(0,p.cd-dt);p.jumpT=Math.max(0,p.jumpT-dt);p.ready=Math.max(0,p.ready-dt);
+    p.stun=Math.max(0,p.stun-dt);p.comboT-=dt;if(p.comboT<=0)p.combo=0;
+    if(p.ko>0){p.koT+=dt;p.ko-=dt;if(p.ko<=0){p.ko=0;p.jumpT=.38;pop('Back on the car',p.x,p.y,p.kind.top+1.6,'#c9b79c',.8)}}
     if(inp.hit){
-      if(state==='serve'&&server===p.side){doServe(p,inp);sinceHit=0}
+      const o=players[1-p.side],od=Math.hypot(o.x-p.x,o.y-p.y);
+      const shClose=state==='rally'&&!sh.held&&sh.last!==p.side&&(p.side===0)===(sh.y>0)&&Math.hypot(sh.x-p.x,sh.y-p.y)<reachOf(p)+.7;
+      if(state==='serve'&&server===p.side&&ownSide(p)){doServe(p,inp);sinceHit=0}
+      else if(p.cd<=0&&od<1.7&&o.ko<=0&&!shClose&&state!=='over')punch(p,o);
+      else if(state==='serve'&&server===p.side)pop('Serve from your own side',p.x,p.y,1.8,'#f6ead7',.8);
       else if(state==='rally'&&p.cd<=0){
-        p.swingT=.3;p.cd=.42;p.hitDone=false;
+        const hum=p.ctrl!=='ai';p.swingT=.3;p.cd=hum?.12:.42;p.ready=hum?.45:.3;p.hitDone=false;
         const toNet=p.vy*(p.side?1:-1);p.kick=toNet>3||(sh.z>1.9&&Math.hypot(sh.x-p.x,sh.y-p.y)<2.2);if(p.kick)p.jumpT=.38;
         sfx.whoosh();
       }
     }
-    if(state==='rally'&&p.swingT>0&&!p.hitDone){const before=hitId;tryHit(p);if(hitId!==before)sinceHit=0}
+    if(state==='rally'&&p.ready>0&&!p.hitDone){const before=hitId;tryHit(p);if(hitId!==before)sinceHit=0}
   }
+  bump();
   // shuttle
   if(state==='serve'){
     const p=players[server],dir=p.side?1:-1;
@@ -613,10 +658,13 @@ function drawCar(p){
   if(p.armed){const q=P(p.x,p.y,K.top+.5);const g=ctx.createRadialGradient(q.x,q.y,0,q.x,q.y,q.s*1.1);g.addColorStop(0,'rgba(255,106,26,.5)');g.addColorStop(1,'rgba(255,106,26,0)');ctx.fillStyle=g;ctx.beginPath();ctx.arc(q.x,q.y,q.s*1.1,0,7);ctx.fill()}
 }
 function drawMaster(p){
-  const L=p.look,base=P(p.x,p.y,p.kind.top),s=base.s,front=p.side===1;
+  const L=p.look,front=p.side===1;let bx=p.x,by=p.y,bz=p.kind.top,rot=0;
+  if(p.ko>0){const t=Math.min(1,p.koT/.55);bx=p.koFrom.x+(p.koTo.x-p.koFrom.x)*t;by=p.koFrom.y+(p.koTo.y-p.koFrom.y)*t;bz=p.kind.top*(1-t)+Math.sin(t*Math.PI)*1.3;rot=t<1?t*Math.PI*3*p.koDir:Math.PI/2*p.koDir}
+  else if(p.stun>0)rot=Math.sin(clock*14)*.15;
+  const base=P(bx,by,bz),s=base.s;
   let jt=p.jumpT>0?Math.sin((1-p.jumpT/.38)*Math.PI)*.3:0;
   if(state==='point'&&banner&&players.indexOf(p)===server)jt=Math.abs(Math.sin(clock*7))*.18;
-  ctx.save();ctx.translate(base.x,base.y);ctx.scale(s*1.3,s*1.3);ctx.translate(0,-jt);ctx.rotate(p.lean);
+  ctx.save();ctx.translate(base.x,base.y);ctx.scale(s*1.3,s*1.3);ctx.translate(0,-jt);ctx.rotate(p.lean+rot);
   ctx.lineCap='round';ctx.lineJoin='round';
   // swing angle in screen space
   let ang=front?-2.3:-.9,e=0;
@@ -658,7 +706,13 @@ function drawMaster(p){
     if(!front){ctx.lineWidth=.03;const fl=Math.sin(clock*12)*.03;ctx.beginPath();ctx.moveTo(.1,hy-.03);ctx.quadraticCurveTo(.2,hy+.02+fl,.27,hy+.06-fl);ctx.moveTo(.1,hy-.03);ctx.quadraticCurveTo(.18,hy+.08,.22,hy+.14+fl);ctx.stroke()}
   }
   ctx.restore();
+  if(p.stun>0||(p.ko>0&&p.koT>.55)){
+    const S=s*1.3,hx=base.x+Math.sin(p.lean+rot)*1.02*S,hy=base.y-jt*S-Math.cos(p.lean+rot)*1.02*S;
+    for(let i=0;i<3;i++){const a=clock*5+i*2.094,x=hx+Math.cos(a)*.24*S,y=hy+Math.sin(a)*.08*S;star(x,y,Math.max(4,.07*S),'#f2b134')}
+    if(p.ko>0){ctx.font="800 14px Nunito,sans-serif";ctx.textAlign='center';ctx.lineWidth=4;ctx.strokeStyle='#140b09';const t=Math.ceil(p.ko)+'';ctx.strokeText('K.O. '+t,hx,hy-.3*S);ctx.fillStyle='#ff6a1a';ctx.fillText('K.O. '+t,hx,hy-.3*S)}
+  }
 }
+function star(x,y,r,c){ctx.fillStyle=c;ctx.beginPath();for(let i=0;i<10;i++){const a=i*Math.PI/5-Math.PI/2,rr=i%2?r*.45:r;ctx.lineTo(x+Math.cos(a)*rr,y+Math.sin(a)*rr)}ctx.closePath();ctx.fill()}
 function drawShuttle(){
   if(sh.trail.length>1&&!sh.held&&!sh.dead){
     ctx.lineCap='round';
@@ -690,13 +744,13 @@ function drawHUD(){
     const tx=i?x+w-22:x+22;
     ctx.font="800 16px Nunito,sans-serif";ctx.fillStyle='#f6ead7';ctx.fillText(p.look.name+(server===i&&state!=='over'?'  •  serving':''),tx,y+25);
     // chi bar
-    const bw=170,bx=i?x+w-22-bw:x+22,by=y+40;
-    ctx.fillStyle='#3b2219';rr(bx,by,bw,12,6);ctx.fill();
+    const bw=180,bx=i?x+w-22-bw:x+22,by=y+36;
+    ctx.fillStyle='#3b2219';rr(bx,by,bw,18,9);ctx.fill();
     const full=p.chi>=100;ctx.fillStyle=p.armed?'#ff6a1a':full?(Math.sin(clock*8)>0?'#ff6a1a':'#f2b134'):'#f2b134';
-    const fw2=p.armed?bw:bw*p.chi/100;if(fw2>1){rr(i?bx+bw-fw2:bx,by,fw2,12,6);ctx.fill()}
-    ctx.font="700 13px Nunito,sans-serif";ctx.fillStyle='#c9b79c';
+    const fw2=p.armed?bw:bw*p.chi/100;if(fw2>1){rr(i?bx+bw-fw2:bx,by,fw2,18,9);ctx.fill()}
+    ctx.font="800 13px Nunito,sans-serif";ctx.fillStyle=full||p.armed?'#140b09':'#c9b79c';ctx.textAlign='center';
     const lbl=p.armed?'Dragon smash ready':full&&p.ctrl!=='ai'?`Chi full: press ${CHIKEY[p.ctrl]}`:'Chi';
-    ctx.fillText(lbl,i?bx-10:bx+bw+10,by+11);
+    ctx.fillText(lbl,bx+bw/2,by+14);
     ctx.font="44px 'Lilita One',sans-serif";ctx.fillStyle='#f2b134';ctx.textAlign=i?'left':'right';ctx.fillText(p.score,i?x+18:x+w-18,y+52);
   });
   ctx.textAlign='center';
@@ -719,7 +773,7 @@ function draw(){
   ctx.setTransform(dpr,0,0,dpr,0,0);
   if(shakeT>0)ctx.translate(rand(-1,1)*shakeM*shakeT*4,rand(-1,1)*shakeM*shakeT*4);
   drawBG();drawCourt();drawSkids();drawLanding();drawShadows();
-  const items=players.map(p=>({y:p.y,f:()=>{drawCar(p);drawMaster(p)}}));
+  const items=[];for(const p of players){items.push({y:p.y,f:()=>drawCar(p)});items.push({y:p.ko>0?p.koTo.y+.01:p.y+.01,f:()=>drawMaster(p)})}
   items.push({y:0,f:drawNet});
   items.push({y:sh.y+(sh.held?.2:0),f:drawShuttle});
   items.sort((a,b)=>a.y-b.y).forEach(o=>o.f());
@@ -755,7 +809,7 @@ $('#bQuit').onclick=toMenu;$('#bMenu').onclick=toMenu;
 $('#bAgain').onclick=()=>start(lastMode);
 $('#bMute').onclick=()=>{initAudio();setMute(!muted)};
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&mode!=='demo'&&state!=='over'&&!paused)togglePause()});
-window.DD={get state(){return state},get players(){return players},sh,get rally(){return rally},step,setup};
+window.DD={get state(){return state},get banner(){return banner},get players(){return players},sh,get rally(){return rally},step,setup};
 
 setup('demo');
 (document.fonts?document.fonts.ready:Promise.resolve()).then(()=>{});
