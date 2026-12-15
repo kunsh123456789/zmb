@@ -733,7 +733,7 @@ function updateTest(dt) {
 
 // ---------------------------------------------------------------- mouse look
 // Pointer lock when allowed; if the page is sandboxed without it, mouse movement over the window still turns.
-let mouseFire = false, locked = false, lockFailed = false, everLocked = false;
+let mouseFire = false, mouseAim = false, locked = false, lockFailed = false, everLocked = false;
 function lookOpts() { return { look: settings.look, mouseSens: settings.mouseSens, invertY: settings.invertY }; }
 function wantMouse() { return settings.look === 'mouse' && state === 'playing'; }
 function grabMouse() {
@@ -744,11 +744,11 @@ function grabMouse() {
     if (p && p.catch) p.catch(() => {});
   } catch (e) { lockFailed = !everLocked; }
 }
-function releaseMouse() { if (document.pointerLockElement) document.exitPointerLock(); mouseFire = false; }
+function releaseMouse() { if (document.pointerLockElement) document.exitPointerLock(); mouseFire = false; mouseAim = false; }
 document.addEventListener('pointerlockchange', () => {
   locked = document.pointerLockElement === $('gl');
   if (locked) { everLocked = true; lockFailed = false; }
-  if (!locked) mouseFire = false;
+  if (!locked) { mouseFire = false; mouseAim = false; }
   if (!locked && state === 'playing' && settings.look === 'mouse' && !lockFailed) pause();
 });
 document.addEventListener('pointerlockerror', () => {
@@ -766,8 +766,9 @@ window.addEventListener('mousedown', (e) => {
   if (settings.look !== 'mouse' || state !== 'playing') return;
   if (!locked && !lockFailed) { grabMouse(); return; }
   if (e.button === 0) mouseFire = true;
+  if (e.button === 2) mouseAim = true;
 });
-window.addEventListener('mouseup', (e) => { if (e.button === 0) mouseFire = false; });
+window.addEventListener('mouseup', (e) => { if (e.button === 0) mouseFire = false; if (e.button === 2) mouseAim = false; });
 window.addEventListener('contextmenu', (e) => { if (state === 'playing') e.preventDefault(); });
 
 // ---------------------------------------------------------------- frame
@@ -837,7 +838,7 @@ function frame() {
     movementFx(ev);
     shotCtx.world = world;
     shotCtx.aimAssist = settings.aimAssist;
-    arsenal.update(dt, keys.has('KeyE') || (settings.look === 'mouse' && mouseFire), shotCtx);
+    arsenal.update(dt, keys.has('KeyE') || (settings.look === 'mouse' && mouseFire), shotCtx, { aim: keys.has('ShiftRight') || (settings.look === 'mouse' && mouseAim) });
     G.flowT -= dt;
     if (G.flowT <= 0) { G.flowT = 0.25; world.updateFlow(player.pos.x, player.pos.z); }
     zombies.update(dt, t, player, world, pipe.rtEnabled ? pipe : null);
@@ -904,7 +905,7 @@ function frame() {
       gunName: st.name, ammo: arsenal.ammo[arsenal.current], mag: st.mag,
       reload: arsenal.reloading ? 1 - arsenal.reloadT / arsenal.reloadMax : 0,
       owned: arsenal.owned, current: arsenal.current,
-      spread: st.spread + st.moveSpread * player.moveAmount + arsenal.kick * 0.05,
+      spread: arsenal.spreadNow(st, player) + arsenal.kick * 0.03, aim: arsenal.aim,
     });
     ui.movement(player.dashCharges, player.dashCharges < 2 ? player.dashRefill / 1.1 : 0, settings.speedo ? player.speed : -1, player.airJumps, player.wallRun);
     if (live) {

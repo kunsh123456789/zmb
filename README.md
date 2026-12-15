@@ -11,9 +11,10 @@ Open `index.html` in a desktop browser. Chrome or Edge is recommended, and a ded
 | W A S D | Move |
 | Arrow keys | Look / aim (hold to accelerate) |
 | E | Shoot (hold for auto). Left click also shoots in mouse mode |
+| Right Shift | Aim down sights (hold). Right click also aims in mouse mode |
 | R | Reload |
 | 1 2 3 4 / Q | Pick a weapon / next weapon |
-| Shift | Sprint (hold) |
+| Left Shift | Sprint (hold) |
 | Space | Jump; again mid-air to double jump; next to a wall to wall jump (3 before landing). X also jumps |
 | C | Slide (keeps your speed). In the air: ground slam. Jump right after a slam lands to bounce high |
 | W (mid-air, along a wall) | Wall run |
@@ -31,6 +32,12 @@ Physics runs at a fixed 120 Hz so the game moves at the same speed at any frame 
 
 Look with the arrow keys, or switch **Settings → Look with → Mouse / touchpad** (click to capture the
 pointer; left click also shoots). Mouse sensitivity and invert Y are in Settings too.
+
+Gunplay: every gun has real sights (red dot, holo, bead and notch, a scope on the railgun) and zooms
+when you aim. Recoil climbs while you hold the trigger and settles when you let go, and hip-fire spread
+grows over a burst. Reloads are animated in stages, with the mag dropping out and a bolt pull when
+empty; reloading with rounds still in the mag is faster, and the shotgun loads shell by shell (fire to
+cut the reload short). Husks flinch where they are hit.
 
 Kills are weapon specific: shotgun blasts at close range burst husks apart, the railgun vaporises
 them down the beam, headshots pop heads, body shots tear limbs off, and the pulse SMG dissolves them

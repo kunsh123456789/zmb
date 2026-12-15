@@ -162,7 +162,9 @@ kbd.wide { min-width: 5em; }
 .hitm i:nth-child(3) { transform: rotate(225deg) translateY(-12px); }
 .hitm i:nth-child(4) { transform: rotate(315deg) translateY(-12px); }
 .hitm.on { animation: hm .18s ease-out; }
-.hitm.kill i { background: var(--red); height: 14px; }
+.hitm.kill i { background: var(--red); height: 15px; width: 3px; box-shadow: 0 0 6px rgba(255,40,60,.8); }
+.hitm.kill.on { animation: hmk .32s cubic-bezier(.2,1.6,.4,1); }
+@keyframes hmk { 0% { opacity: 1; transform: scale(1.8) rotate(12deg); } 30% { opacity: 1; transform: scale(.9) rotate(0); } 100% { opacity: 0; transform: scale(1.1); } }
 .hitm.head i { background: var(--lime); }
 @keyframes hm { 0% { opacity: 1; transform: scale(1.4); } 100% { opacity: 0; transform: scale(1); } }
 

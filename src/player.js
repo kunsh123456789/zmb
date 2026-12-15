@@ -29,7 +29,8 @@ export class Player {
     this.yawVel = 0; this.pitchVel = 0;
     this.holdYaw = 0; this.holdPitch = 0;
     this.mouseDX = 0; this.mouseDY = 0;
-    this.recoilPitch = 0; this.recoilYaw = 0;
+    this.recoilPitch = 0; this.recoilYaw = 0; this.recoilVP = 0; this.recoilVY = 0; this.lastShot = 9;
+    this.aim = 0; this.aimFov = 50; this.aiming = false; this.sprinting = false;
     this.shake = 0; this.bob = 0; this.moveAmount = 0;
     this.swayX = 0; this.swayY = 0; this.hurtDir = 0;
     this.baseFov = camera.fov;
@@ -104,9 +105,11 @@ export class Player {
     this.wallRun = false;
   }
 
-  addRecoil(r) {
-    this.recoilPitch += r;
-    this.recoilYaw += (Math.random() - 0.5) * r * 0.6;
+  // Recoil arrives over ~40 ms (velocity), builds during a burst and recovers once you stop firing.
+  addRecoil(up, side = 0) {
+    this.recoilVP += up * 26;
+    this.recoilVY += side * 26;
+    this.lastShot = 0;
   }
 
   damage(amount, from) {
@@ -130,7 +133,7 @@ export class Player {
 
     // ---------- look ----------
     if (opts.look === 'mouse') {
-      const ms = 0.0022 * (opts.mouseSens || 1);
+      const ms = 0.0022 * (opts.mouseSens || 1) * (1 - this.aim * 0.4);
       if (canMove) {
         this.yaw -= this.mouseDX * ms;
         this.pitch = THREE.MathUtils.clamp(this.pitch - this.mouseDY * ms * (opts.invertY ? -1 : 1), -1.4, 1.4);
@@ -145,8 +148,9 @@ export class Player {
       this.holdYaw = yawIn ? this.holdYaw + dt : 0;
       this.holdPitch = pitchIn ? this.holdPitch + dt : 0;
       // starts at 70% speed (fast flicks), reaches full speed in ~0.2 s, stops dead on release
-      const yawRate = 3.3 * sens * Math.min(1, 0.7 + this.holdYaw * 1.5);
-      const pitchRate = 2.2 * sens * Math.min(1, 0.7 + this.holdPitch * 1.5);
+      const aimSlow = 1 - this.aim * 0.5;
+      const yawRate = 3.3 * sens * aimSlow * Math.min(1, 0.7 + this.holdYaw * 1.5);
+      const pitchRate = 2.2 * sens * aimSlow * Math.min(1, 0.7 + this.holdPitch * 1.5);
       const k = 1 - Math.exp(-dt * 30);
       this.yawVel = yawIn ? this.yawVel + (yawIn * yawRate - this.yawVel) * k : 0;
       this.pitchVel = pitchIn ? this.pitchVel + (pitchIn * pitchRate - this.pitchVel) * k : 0;
@@ -172,7 +176,7 @@ export class Player {
     const jumpKey = able && (keys.has('Space') || keys.has('KeyX'));
     const slideKey = able && keys.has('KeyC');
     const dashKey = able && keys.has('KeyV');
-    const sprint = able && (keys.has('ShiftLeft') || keys.has('ShiftRight'));
+    const sprint = able && keys.has('ShiftLeft') && !this.aiming;
     if (jumpKey && !this.jumpHeld) this.jumpBuf = MV.buffer;
     if (!jumpKey && this.jumpCutOK && this.vy > 0) { this.vy *= MV.jumpCut; this.jumpCutOK = false; } // short hop
     this.jumpHeld = jumpKey;
@@ -184,6 +188,7 @@ export class Player {
     if (!hookKey && this.hookHeld) this.releaseHook();
     this.hookHeld = hookKey;
     const inp = { fx, fz, has: len > 0, slideKey, sprint, dashPress, slamPress };
+    this.sprinting = sprint && len > 0 && fz <= 0 && this.grounded && !this.sliding;
 
     // ---------- fixed-step physics ----------
     this.acc = Math.min(this.acc + dt, 0.25);
@@ -211,15 +216,21 @@ export class Player {
     this.roll += (rollT - this.roll) * (1 - Math.exp(-dt * 12));
     this.lean += ((this.grounded ? -fx * 0.022 : 0) - this.lean) * (1 - Math.exp(-dt * 10));
     this.fovKick *= Math.exp(-dt * 5);
-    const fovT = this.baseFov + Math.min(18, Math.max(0, (sp - MV.walk) * 1.4)) + (this.sliding ? 5 : 0) + this.fovKick;
+    const fovHip = this.baseFov + Math.min(18, Math.max(0, (sp - MV.walk) * 1.4)) + (this.sliding ? 5 : 0) + this.fovKick;
+    const fovT = fovHip + (this.aimFov + this.fovKick * 0.3 - fovHip) * this.aim;
     if (Math.abs(this.camera.fov - fovT) > 0.05) {
-      this.camera.fov += (fovT - this.camera.fov) * (1 - Math.exp(-dt * 9));
+      this.camera.fov += (fovT - this.camera.fov) * (1 - Math.exp(-dt * (this.aim > 0.02 && this.aim < 0.98 ? 40 : 12)));
       this.camera.updateProjectionMatrix();
     }
 
     // ---------- camera ----------
-    this.recoilPitch *= Math.exp(-dt * 9);
-    this.recoilYaw *= Math.exp(-dt * 9);
+    this.lastShot += dt;
+    const rk = Math.exp(-dt * 26);
+    this.recoilPitch += this.recoilVP * (1 - rk) / 26; this.recoilVP *= rk;
+    this.recoilYaw += this.recoilVY * (1 - rk) / 26; this.recoilVY *= rk;
+    const rec = this.lastShot < 0.12 ? 1.2 : 7; // holds while firing, settles back once you let go
+    this.recoilPitch = Math.min(this.recoilPitch, 0.22) * Math.exp(-dt * rec);
+    this.recoilYaw = THREE.MathUtils.clamp(this.recoilYaw, -0.08, 0.08) * Math.exp(-dt * rec * 1.3);
     this.shake = Math.max(0, this.shake - dt * 2.2);
     const sh = this.shake * this.shake;
     const cam = this.camera;
@@ -241,7 +252,7 @@ export class Player {
     const v = this.vel;
     const sin = Math.sin(this.yaw), cos = Math.cos(this.yaw);
     const wx = inp.fx * cos + inp.fz * sin, wz = -inp.fx * sin + inp.fz * cos;
-    const runSpeed = MV.walk * this.speedMul * (inp.sprint && inp.has ? (inp.fz > 0 ? 1.12 : MV.sprint) : 1);
+    const runSpeed = MV.walk * this.speedMul * (inp.sprint && inp.has ? (inp.fz > 0 ? 1.12 : MV.sprint) : 1) * (this.aiming ? 0.72 : 1);
     this.jumpBuf -= dt;
     this.coyote = this.grounded ? MV.coyote : this.coyote - dt;
     this.slideCD -= dt; this.wallRunCD -= dt; this.landT += dt; this.padCD -= dt; this.slamBounceT -= dt;

@@ -114,6 +114,7 @@ export class UI {
         + locked.map((w) => `<div>&#9632; ${esc(w.short)}</div>`).join('');
     }
     $('cross').style.setProperty('--g', `${Math.round(6 + s.spread * 500)}px`);
+    $('cross').style.opacity = String(Math.max(0, 1 - (s.aim || 0) * 2.5));
   }
 
   movement(charges, refill, speed, airJumps, wallRun) {

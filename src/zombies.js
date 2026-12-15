@@ -297,6 +297,10 @@ export class ZombieManager {
     z.hp -= dmg;
     z.flash = 0.07;
     z.stagger = Math.min(0.3, z.stagger + (z.type === 'brute' ? 0.03 : 0.14));
+    // hit reaction: snap away from the shot, head whips back on headshots
+    z.flinch = 1; z.flinchHead = head;
+    z.flinchSide = Math.sign(dir.x * Math.cos(z.yaw) - dir.z * Math.sin(z.yaw)) || 1;
+    z.flinchAmt = Math.min(1, 0.45 + dmg / z.maxHp) * (z.type === 'brute' ? 0.4 : 1);
     // shove: heavier hits push harder
     if (z.type !== 'brute') { z.pos.x += dir.x * Math.min(0.3, dmg * 0.006); z.pos.z += dir.z * Math.min(0.3, dmg * 0.006); }
     const ich = ICHOR[z.type];
@@ -491,6 +495,7 @@ export class ZombieManager {
         if (k >= 1) { z.yank = null; z.stagger = 0.3; z.attackCD = Math.max(z.attackCD, 0.7); m.root.rotation.x = 0; }
         continue;
       }
+      if (z.flinch > 0) z.flinch = Math.max(0, z.flinch - dt * 5.5);
       const reach = z.def.reach;
       let moveSpeed = z.speed * (1 - z.stagger * 2.5);
       z.stagger = Math.max(0, z.stagger - dt);
@@ -602,6 +607,14 @@ export class ZombieManager {
     m.neck.rotation.z = Math.sin(t * 1.3 + z.phase) * 0.25;
     m.neck.rotation.x = -0.2 + Math.sin(t * 2.1) * 0.1;
     if (z.stagger > 0) m.spine.rotation.x -= z.stagger * 2;
+    if (z.flinch > 0) {
+      const f = z.flinch * z.flinch * z.flinchAmt;
+      m.spine.rotation.x -= f * 0.55;
+      m.spine.rotation.z += f * 0.35 * z.flinchSide;
+      m.neck.rotation.x -= f * (z.flinchHead ? 1.3 : 0.35);
+      m.neck.rotation.z += f * (z.flinchHead ? 0.5 : 0.15) * z.flinchSide;
+      for (const A of m.arms) A.sh.rotation.x += f * 0.6;
+    }
 
     if (z.type === 'glitch') {
       for (const c of m.cubes) {

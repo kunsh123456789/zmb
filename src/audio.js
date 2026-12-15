@@ -8,7 +8,7 @@ export class Sound {
     this.musicGain = null;
     this.intensity = 0; // 0 menu/shop, 1 wave
     this.nextBeat = 0;
-    this.step = 0;
+    this.beat = 0;
   }
 
   init() {
@@ -112,28 +112,86 @@ export class Sound {
   }
 
   // ---------- weapons ----------
+  // Gunshots are layered like real recordings: transient crack, body, low thump, action noise, room slap, tail.
   shot(kind) {
     if (!this.ctx) return;
-    const p = 0.9 + Math.random() * 0.2;
+    const p = 0.94 + Math.random() * 0.12;
+    const V = (o) => this.voice(o);
     if (kind === 'rifle') {
-      this.voice({ src: 'noise', dur: 0.16, gain: 0.55, filter: 'bandpass', ff0: 2600 * p, ff1: 700, fq: 0.8, rev: 0.5 });
-      this.voice({ src: 'osc', wave: 'sine', f0: 160 * p, f1: 45, dur: 0.14, gain: 0.7 });
-      this.voice({ src: 'osc', wave: 'square', f0: 1400 * p, f1: 300, dur: 0.04, gain: 0.08 });
+      V({ src: 'noise', dur: 0.028, attack: 0.001, gain: 0.75, filter: 'highpass', ff0: 3800 * p });
+      V({ src: 'noise', dur: 0.13, attack: 0.001, gain: 0.75, filter: 'bandpass', ff0: 1700 * p, ff1: 480, fq: 0.9 });
+      V({ src: 'osc', wave: 'sine', f0: 150 * p, f1: 40, dur: 0.17, attack: 0.001, gain: 0.95 });
+      V({ src: 'osc', wave: 'triangle', f0: 75, f1: 38, dur: 0.12, gain: 0.45 });
+      V({ src: 'noise', dur: 0.018, gain: 0.16, filter: 'bandpass', ff0: 5200, fq: 6, at: 0.032 });
+      V({ src: 'noise', dur: 0.09, gain: 0.13, filter: 'bandpass', ff0: 850, fq: 1.2, at: 0.075 });
+      V({ src: 'noise', dur: 0.55, gain: 0.1, filter: 'lowpass', ff0: 1300, ff1: 180, at: 0.01, rev: 0.9 });
     } else if (kind === 'shotgun') {
-      this.voice({ src: 'noise', dur: 0.45, gain: 0.8, filter: 'lowpass', ff0: 3500, ff1: 300, fq: 0.7, rev: 0.8 });
-      this.voice({ src: 'osc', wave: 'sine', f0: 110 * p, f1: 32, dur: 0.3, gain: 0.95 });
-      this.voice({ src: 'noise', dur: 0.08, gain: 0.25, filter: 'highpass', ff0: 5000, at: 0.32 });
-      this.voice({ src: 'noise', dur: 0.06, gain: 0.25, filter: 'bandpass', ff0: 2000, at: 0.42 });
+      V({ src: 'noise', dur: 0.035, attack: 0.001, gain: 0.9, filter: 'highpass', ff0: 3000 * p });
+      V({ src: 'noise', dur: 0.38, attack: 0.001, gain: 0.95, filter: 'lowpass', ff0: 3800, ff1: 240, fq: 0.7 });
+      V({ src: 'osc', wave: 'sine', f0: 100 * p, f1: 28, dur: 0.38, attack: 0.001, gain: 1.15 });
+      V({ src: 'osc', wave: 'sine', f0: 55, f1: 30, dur: 0.3, gain: 0.7 });
+      V({ src: 'noise', dur: 0.12, gain: 0.2, filter: 'bandpass', ff0: 700, fq: 1, at: 0.09 });
+      V({ src: 'noise', dur: 1.0, gain: 0.16, filter: 'lowpass', ff0: 1100, ff1: 120, at: 0.02, rev: 1.1 });
+      // pump: back, forward
+      V({ src: 'noise', dur: 0.06, gain: 0.32, filter: 'bandpass', ff0: 1500, fq: 3, at: 0.38 });
+      V({ src: 'osc', wave: 'square', f0: 140, f1: 90, dur: 0.05, gain: 0.07, filter: 'lowpass', ff0: 800, at: 0.38 });
+      V({ src: 'noise', dur: 0.06, gain: 0.4, filter: 'bandpass', ff0: 2600, fq: 4, at: 0.5 });
+      V({ src: 'osc', wave: 'sine', f0: 210, f1: 110, dur: 0.05, gain: 0.2, at: 0.5 });
     } else if (kind === 'smg') {
-      this.voice({ src: 'noise', dur: 0.09, gain: 0.4, filter: 'bandpass', ff0: 3800 * p, ff1: 1200, fq: 1.2, rev: 0.3 });
-      this.voice({ src: 'osc', wave: 'sawtooth', f0: 900 * p, f1: 120, dur: 0.06, gain: 0.12 });
-      this.voice({ src: 'osc', wave: 'sine', f0: 200, f1: 60, dur: 0.07, gain: 0.4 });
+      V({ src: 'noise', dur: 0.018, attack: 0.001, gain: 0.55, filter: 'highpass', ff0: 4500 * p });
+      V({ src: 'noise', dur: 0.075, attack: 0.001, gain: 0.5, filter: 'bandpass', ff0: 2600 * p, ff1: 800, fq: 1.1 });
+      V({ src: 'osc', wave: 'sine', f0: 200 * p, f1: 55, dur: 0.09, attack: 0.001, gain: 0.65 });
+      V({ src: 'osc', wave: 'sawtooth', f0: 1500 * p, f1: 260, dur: 0.045, gain: 0.07, filter: 'lowpass', ff0: 5000 });
+      V({ src: 'noise', dur: 0.014, gain: 0.12, filter: 'bandpass', ff0: 6000, fq: 6, at: 0.025 });
+      V({ src: 'noise', dur: 0.3, gain: 0.06, filter: 'lowpass', ff0: 1600, ff1: 250, at: 0.01, rev: 0.7 });
     } else if (kind === 'rail') {
-      this.voice({ src: 'osc', wave: 'sawtooth', f0: 2400, f1: 60, dur: 0.7, gain: 0.35, filter: 'lowpass', ff0: 8000, ff1: 300, rev: 1 });
-      this.voice({ src: 'osc', wave: 'sine', f0: 90, f1: 25, dur: 0.6, gain: 1.0 });
-      this.voice({ src: 'noise', dur: 0.5, gain: 0.6, filter: 'highpass', ff0: 3000, ff1: 800, rev: 0.8 });
-      this.voice({ src: 'osc', wave: 'square', f0: 4200, f1: 4000, dur: 0.12, gain: 0.05, at: 0.02 });
+      V({ src: 'noise', dur: 0.04, attack: 0.001, gain: 0.9, filter: 'highpass', ff0: 2500 });
+      V({ src: 'osc', wave: 'sawtooth', f0: 2600, f1: 55, dur: 0.75, gain: 0.35, filter: 'lowpass', ff0: 9000, ff1: 300, rev: 1 });
+      V({ src: 'osc', wave: 'sine', f0: 95, f1: 22, dur: 0.7, attack: 0.001, gain: 1.2 });
+      V({ src: 'osc', wave: 'sine', f0: 48, f1: 24, dur: 0.5, gain: 0.8 });
+      V({ src: 'noise', dur: 0.55, gain: 0.55, filter: 'highpass', ff0: 3200, ff1: 700, rev: 0.9 });
+      V({ src: 'osc', wave: 'square', f0: 4200, f1: 3900, dur: 0.16, gain: 0.05, at: 0.02 });
+      V({ src: 'noise', dur: 1.4, gain: 0.14, filter: 'lowpass', ff0: 900, ff1: 90, at: 0.03, rev: 1.2 });
+      // capacitor recharge whine
+      V({ src: 'osc', wave: 'sine', f0: 300, f1: 2400, dur: 0.9, gain: 0.04, at: 0.35 });
     }
+  }
+
+  // rising click in the last rounds of a mag
+  lowAmmo(left) {
+    const f = 2400 + Math.max(0, 6 - left) * 220;
+    this.voice({ src: 'osc', wave: 'square', f0: f, f1: f * 0.9, dur: 0.022, gain: 0.035, at: 0.015 });
+  }
+  reloadStart() { this.voice({ src: 'noise', dur: 0.2, gain: 0.08, filter: 'bandpass', ff0: 700, ff1: 1200, fq: 1.5 }); }
+  magOut() {
+    this.voice({ src: 'noise', dur: 0.035, gain: 0.35, filter: 'bandpass', ff0: 2300, fq: 5 });
+    this.voice({ src: 'noise', dur: 0.14, gain: 0.1, filter: 'bandpass', ff0: 1200, ff1: 500, fq: 2, at: 0.03 });
+    this.voice({ src: 'osc', wave: 'sine', f0: 260, f1: 120, dur: 0.05, gain: 0.12, at: 0.25 });
+  }
+  magIn() {
+    this.voice({ src: 'noise', dur: 0.05, gain: 0.45, filter: 'bandpass', ff0: 1600, fq: 4 });
+    this.voice({ src: 'noise', dur: 0.04, gain: 0.35, filter: 'bandpass', ff0: 3300, fq: 5, at: 0.045 });
+    this.voice({ src: 'osc', wave: 'sine', f0: 220, f1: 90, dur: 0.07, gain: 0.3, at: 0.04 });
+  }
+  bolt() {
+    this.voice({ src: 'noise', dur: 0.05, gain: 0.38, filter: 'bandpass', ff0: 2800, fq: 5 });
+    this.voice({ src: 'noise', dur: 0.06, gain: 0.5, filter: 'bandpass', ff0: 1900, fq: 4, at: 0.09 });
+    this.voice({ src: 'osc', wave: 'sine', f0: 180, f1: 90, dur: 0.06, gain: 0.25, at: 0.09 });
+  }
+  shellIn() {
+    this.voice({ src: 'noise', dur: 0.05, gain: 0.3, filter: 'bandpass', ff0: 1300, fq: 3 });
+    this.voice({ src: 'osc', wave: 'sine', f0: 520, f1: 300, dur: 0.035, gain: 0.08, at: 0.02 });
+  }
+  pump() {
+    this.voice({ src: 'noise', dur: 0.07, gain: 0.4, filter: 'bandpass', ff0: 900, fq: 2 });
+    this.voice({ src: 'noise', dur: 0.07, gain: 0.45, filter: 'bandpass', ff0: 1600, fq: 3, at: 0.12 });
+    this.voice({ src: 'osc', wave: 'sine', f0: 140, f1: 80, dur: 0.08, gain: 0.25, at: 0.12 });
+  }
+  // thwack at the husk when a round lands
+  flesh(pos, head) {
+    this.voice({ src: 'noise', dur: 0.1, gain: 0.5, filter: 'lowpass', ff0: 1000, ff1: 140, pos });
+    this.voice({ src: 'osc', wave: 'sine', f0: 170, f1: 65, dur: 0.07, gain: 0.35, pos });
+    if (head) this.voice({ src: 'noise', dur: 0.05, gain: 0.3, filter: 'bandpass', ff0: 2600, fq: 2, pos });
   }
 
   casing(delay = 0.4) {
@@ -163,7 +221,22 @@ export class Sound {
     if (head) this.voice({ src: 'osc', wave: 'square', f0: 1900, f1: 2400, dur: 0.06, gain: 0.1 });
   }
 
-  hitmark() { this.voice({ src: 'osc', wave: 'triangle', f0: 2600, f1: 2200, dur: 0.035, gain: 0.08 }); }
+  // the shooter's confirmation sounds: crisp tick, metallic ding on headshots, heavy thunk on kills
+  hitmark(head = false, kill = false) {
+    if (!this.ctx) return;
+    this.voice({ src: 'noise', dur: 0.02, attack: 0.001, gain: 0.22, filter: 'highpass', ff0: 5000 });
+    this.voice({ src: 'osc', wave: 'triangle', f0: 2900, f1: 2500, dur: 0.035, gain: 0.07 });
+    if (head) {
+      this.voice({ src: 'osc', wave: 'sine', f0: 2450, dur: 0.4, gain: 0.08, at: 0.005 });
+      this.voice({ src: 'osc', wave: 'sine', f0: 3620, dur: 0.3, gain: 0.045, at: 0.005 });
+      this.voice({ src: 'osc', wave: 'sine', f0: 5310, dur: 0.18, gain: 0.025, at: 0.005 });
+    }
+    if (kill) {
+      this.voice({ src: 'osc', wave: 'sine', f0: 120, f1: 45, dur: 0.22, attack: 0.001, gain: 0.55, at: 0.01 });
+      this.voice({ src: 'noise', dur: 0.08, gain: 0.32, filter: 'bandpass', ff0: 1100, fq: 1.5, at: 0.01 });
+      this.voice({ src: 'osc', wave: 'square', f0: 660, f1: 1320, dur: 0.06, gain: 0.04, at: 0.06, filter: 'lowpass', ff0: 3000 });
+    }
+  }
 
   impact(pos) { this.voice({ src: 'noise', dur: 0.08, gain: 0.25, filter: 'bandpass', ff0: 3000, fq: 1.5, pos }); }
 
@@ -394,9 +467,9 @@ export class Sound {
     const ctx = this.ctx;
     if (this.nextBeat < ctx.currentTime - 0.2) this.nextBeat = ctx.currentTime + 0.05;
     while (this.nextBeat < ctx.currentTime + 0.15) {
-      this.note(this.step, this.nextBeat, intensity);
+      this.note(this.beat, this.nextBeat, intensity);
       this.nextBeat += sixteenth;
-      this.step = (this.step + 1) % 64;
+      this.beat = (this.beat + 1) % 64;
     }
   }
 

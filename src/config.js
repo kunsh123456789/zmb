@@ -18,24 +18,29 @@ export const WEAPONS = [
     dmg: 26, rpm: 620, mag: 30, reload: 1.55, spread: 0.008, moveSpread: 0.018,
     pellets: 1, range: 150, recoil: 0.010, kick: 0.05, sound: 'rifle',
     tracer: [2.2, 3.2, 0.2], price: 0,
+    // feel: camera kick (rad) up / sideways, viewmodel punch, hip bloom per shot, ADS zoom
+    rv: 0.0105, rh: 0.0045, vk: 0.05, vr: 0.07, bloom: 0.004, bloomMax: 0.028, adsFov: 52, adsTime: 0.17, adsZ: -0.37, fovPunch: 0.5, reloadKind: 'mag',
   },
   {
     id: 'shotgun', slot: 2, name: 'BRK-12 SCATTER', short: 'BRK-12',
     dmg: 15, rpm: 85, mag: 7, reload: 2.1, spread: 0.07, moveSpread: 0.02,
     pellets: 10, range: 40, recoil: 0.045, kick: 0.15, sound: 'shotgun',
     tracer: [3, 3, 3], price: 650,
+    rv: 0.055, rh: 0.012, vk: 0.13, vr: 0.3, bloom: 0, bloomMax: 0, adsFov: 62, adsTime: 0.2, adsZ: -0.4, fovPunch: 3, reloadKind: 'shell', adsSpread: 0.65,
   },
   {
     id: 'smg', slot: 3, name: 'HX PULSE SMG', short: 'HX',
     dmg: 15, rpm: 950, mag: 45, reload: 1.8, spread: 0.022, moveSpread: 0.02,
     pellets: 1, range: 90, recoil: 0.006, kick: 0.03, sound: 'smg',
     tracer: [0.4, 2.8, 3.2], price: 950,
+    rv: 0.0062, rh: 0.0055, vk: 0.03, vr: 0.04, bloom: 0.003, bloomMax: 0.03, adsFov: 58, adsTime: 0.13, adsZ: -0.35, fovPunch: 0.3, reloadKind: 'mag',
   },
   {
     id: 'rail', slot: 4, name: 'LANCE-0 RAILGUN', short: 'LANCE',
     dmg: 260, rpm: 50, mag: 4, reload: 2.6, spread: 0, moveSpread: 0.004,
     pellets: 1, range: 220, pierce: true, recoil: 0.05, kick: 0.22, sound: 'rail',
     tracer: [0.8, 0.9, 6], price: 2000,
+    rv: 0.075, rh: 0.01, vk: 0.17, vr: 0.32, bloom: 0, bloomMax: 0, adsFov: 30, adsTime: 0.26, adsZ: -0.2, fovPunch: 4, reloadKind: 'mag',
   },
 ];
 
