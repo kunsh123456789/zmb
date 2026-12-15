@@ -17,6 +17,7 @@ import { Sound } from './audio.js';
 import { UI, ListNav } from './ui.js';
 import { keys, takePresses, onAnyKey } from './input.js';
 import { MAPS, UPGRADES, WEAPONS, DEFAULT_SETTINGS, waveRoster, upgradeCost } from './config.js';
+import { CHAPTERS, printName } from './story.js';
 
 const $ = (id) => document.getElementById(id);
 const store = {
@@ -197,9 +198,13 @@ function selectMap(i) {
 
 function toMenu() {
   state = 'menu';
-  if (map && map.id === 'proving') loadMap(MAPS[mapIndex].id);
+  if (map && map.id !== MAPS[mapIndex].id) loadMap(MAPS[mapIndex].id);
   G.mode = 'waves';
   testHud(false);
+  S.active = false; S.cur = null; S.cine = null; S.term = null; S.outro = false;
+  beacon.visible = false;
+  ui.setStoryHud(false);
+  $('story-val').textContent = S.done ? 'Complete' : S.unlocked > 0 ? `Chapter ${CHAPTERS[S.unlocked].num}` : 'New';
   releaseMouse();
   zombies.clear();
   clearPickups();
@@ -215,7 +220,8 @@ function toMenu() {
 
 function menuAction(act) {
   sound.blip(true);
-  if (act === 'start') startRun();
+  if (act === 'story') openStory();
+  else if (act === 'start') startRun();
   else if (act === 'test') startTest();
   else if (act === 'gfx') { settings.graphics = settings.graphics === 'rt' ? 'standard' : 'rt'; applyGraphics(); saveSettings(); }
   else if (act === 'settings') openSettings('menu');
@@ -233,7 +239,7 @@ function pauseAction(act) {
 
 function overAction(act) {
   sound.blip(true);
-  if (act === 'retry') { if (G.mode === 'test') startTest(); else startRun(); }
+  if (act === 'retry') { if (G.mode === 'test') startTest(); else if (G.mode === 'story') storyRespawn(); else startRun(); }
   else toMenu();
 }
 
@@ -297,6 +303,7 @@ function startRun() {
   if (map.id !== MAPS[mapIndex].id) loadMap(MAPS[mapIndex].id);
   G.mode = 'waves';
   testHud(false);
+  ui.setStoryHud(false);
   zombies.clear();
   clearPickups();
   fx.clear();
@@ -373,13 +380,13 @@ function openShop() {
   spaceGuard = performance.now() + 700;
   releaseMouse();
   arsenal.refill();
-  ui.renderShop({ ...G, hp: player.hp, maxHp: player.maxHp }, G.levels, arsenal.owned);
+  ui.renderShop({ ...G, hp: player.hp, maxHp: player.maxHp }, G.levels, arsenal.owned, G.mode === 'story' ? storyShopText() : null);
   ui.show('shop', true);
   shopNav.set(shopNav.i || 0);
 }
 
 function shopBuy(id) {
-  if (id === 'deploy') { ui.show('shop', false); sound.blip(true); nextWave(); return; }
+  if (id === 'deploy') { ui.show('shop', false); sound.blip(true); if (G.mode === 'story') beginChapter(S.next); else nextWave(); return; }
   const u = UPGRADES.find((x) => x.id === id);
   if (!u) return;
   const lvl = G.levels[id] || 0;
@@ -401,7 +408,7 @@ function shopBuy(id) {
   else if (id === 'heal') player.hp = player.maxHp;
   sound.buy();
   const i = shopNav.i;
-  ui.renderShop({ ...G, hp: player.hp, maxHp: player.maxHp }, G.levels, arsenal.owned);
+  ui.renderShop({ ...G, hp: player.hp, maxHp: player.maxHp }, G.levels, arsenal.owned, G.mode === 'story' ? storyShopText() : null);
   shopNav.set(i);
 }
 
@@ -412,11 +419,20 @@ function gameOver() {
   deathT = 0;
   sound.gameOver();
   if (map.setAlarm) map.setAlarm(false);
-  const best = store.get('nullwave.best', null);
-  if (!best || G.wave > best.wave || (G.wave === best.wave && G.kills > best.kills)) {
-    store.set('nullwave.best', { wave: G.wave, kills: G.kills, map: MAPS[mapIndex].name });
+  if (G.mode === 'story') {
+    S.active = false;
+    ui.clearRadio();
+    ui.objMarker(false);
+    ui.overText(`Shell 26-${printTag()} lost`, 'REPRINT<span>/</span>ING', 'Reprint at checkpoint');
+    ui.stats(G, [['Chapter', chapter().num], ['Next print', `26-${printName(S.prints + 1)}`], ['Kills', G.kills], ['Headshots', G.heads]]);
+  } else {
+    ui.overText('Signal lost', 'DEAD<span>/</span>RISING', G.mode === 'test' ? 'Restart' : 'Redeploy');
+    const best = store.get('nullwave.best', null);
+    if (G.mode === 'waves' && (!best || G.wave > best.wave || (G.wave === best.wave && G.kills > best.kills))) {
+      store.set('nullwave.best', { wave: G.wave, kills: G.kills, map: MAPS[mapIndex].name });
+    }
+    ui.stats(G);
   }
-  ui.stats(G);
   setTimeout(() => { if (state === 'over') { ui.show('over', true); overNav.set(0); } }, 1400);
 }
 
@@ -428,6 +444,7 @@ zombies.onKill = (z, head) => {
   const r = z.def.reward + (head ? 25 : 0);
   G.credits += r; G.earned += r; G.kills++;
   if (head) G.heads++;
+  if (G.mode === 'story' && S.cur && S.cur.act === 'kill') S.cnt.kill = (S.cnt.kill || 0) + 1;
   if (Math.random() < (z.type === 'brute' ? 0.6 : 0.09)) dropRation(z.pos);
 };
 // kill feedback: brief hitstop, screen punch tinted with the ichor, camera shake on big ones
@@ -469,6 +486,19 @@ function handlePresses() {
       else if (code === 'ArrowUp' || code === 'KeyW') { menuNav.move(-1); sound.blip(); }
       else if (code === 'ArrowDown' || code === 'KeyS') { menuNav.move(1); sound.blip(); }
       else if ((code === 'Enter' || code === 'Space') && !repeat) menuAction(menuNav.current.dataset.act);
+    } else if (state === 'story') {
+      if (code === 'ArrowUp' || code === 'KeyW') { storyNav.move(-1); sound.blip(); }
+      else if (code === 'ArrowDown' || code === 'KeyS') { storyNav.move(1); sound.blip(); }
+      else if ((code === 'Enter' || code === 'Space') && !repeat) storyPick(+storyNav.current.dataset.ch);
+      else if ((code === 'Escape' || code === 'Backspace') && !repeat) { ui.show('story', false); state = 'menu'; sound.blip(); }
+    } else if (state === 'cine') {
+      if (repeat) continue;
+      if (code === 'Escape') cineSkip();
+      else if (code === 'Enter' || code === 'Space' || code === 'KeyE') cineNext();
+    } else if (state === 'term') {
+      if (repeat) continue;
+      if (code === 'Escape' || code === 'Backspace') termNext(true);
+      else if (code === 'Enter' || code === 'KeyE' || (code === 'Space' && performance.now() > spaceGuard)) termNext();
     } else if (state === 'settings') {
       if (code === 'ArrowUp' || code === 'KeyW') { setNav.move(-1); sound.blip(); }
       else if (code === 'ArrowDown' || code === 'KeyS') { setNav.move(1); sound.blip(); }
@@ -512,6 +542,418 @@ function handlePresses() {
 
 onAnyKey(() => sound.init());
 window.addEventListener('pointerdown', () => { sound.init(); window.focus(); });
+
+// ---------------------------------------------------------------- story
+// SATIETY: chapters from story.js. Objectives drive a trickle of husks (surging during holds),
+// radio lines run in the HUD, terminals and cutscenes take over the screen between beats.
+const S = {
+  ch: 0, step: -1, cur: null, active: false, holdT: 0, midI: 0, trickleT: 0, clearQ: [], clearT: 0,
+  cp: null, prints: 25, cnt: {}, lastYaw: 0, lastPos: new THREE.Vector3(), hooked: false, shots: 0,
+  cine: null, term: null, next: 0, outroT: -1, inZone: false, startCredits: 0,
+  unlocked: store.get('nullwave.story', 0), done: store.get('nullwave.storyDone', false),
+};
+const storyNav = new ListNav($('story-items'), (li) => storyPick(+li.dataset.ch));
+ui.onRadio = (who) => sound.radio(who);
+
+// objective beacon: a lime light column, a ground ring sized to the zone, a spinning diamond
+const beacon = new THREE.Group();
+const beamMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(1.4, 2.2, 0.15), transparent: true, opacity: 0.22, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false, side: THREE.DoubleSide });
+const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.5, 40, 12, 1, true), beamMat);
+beam.position.y = 20;
+const zoneMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(1.8, 2.6, 0.2), transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false, side: THREE.DoubleSide });
+const zone = new THREE.Mesh(new THREE.RingGeometry(0.94, 1, 72), zoneMat);
+zone.rotation.x = -Math.PI / 2; zone.position.y = 0.07;
+const zoneFill = new THREE.Mesh(new THREE.CircleGeometry(1, 72), new THREE.MeshBasicMaterial({ color: new THREE.Color(0.5, 0.8, 0.05), transparent: true, opacity: 0.12, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }));
+zoneFill.rotation.x = -Math.PI / 2; zoneFill.position.y = 0.06;
+const diamond = new THREE.Mesh(new THREE.OctahedronGeometry(0.32, 0), new THREE.MeshBasicMaterial({ color: new THREE.Color(2.4, 3.2, 0.3), toneMapped: false }));
+diamond.position.y = 1.6;
+beacon.add(beam, zone, zoneFill, diamond);
+beacon.visible = false;
+scene.add(beacon);
+
+function chapter() { return CHAPTERS[S.ch]; }
+function printTag() { return printName(S.prints); }
+function applyLevels() {
+  const L = (id) => G.levels[id] || 0;
+  player.maxHp = 100 + 25 * L('hp'); player.hp = player.maxHp;
+  player.armor = 0.1 * L('armor'); player.speedMul = 1 + 0.08 * L('speed');
+}
+function withBoot(id, msg, fn) {
+  if (!mapCache[id]) {
+    ui.setBoot(msg, 0.6);
+    ui.show('boot', true);
+    setTimeout(() => { fn(); ui.show('boot', false); }, 30);
+  } else fn();
+}
+
+function openStory() {
+  returnTo = 'menu';
+  state = 'story';
+  ui.renderStory(CHAPTERS, S.unlocked, S.done);
+  ui.show('story', true);
+  storyNav.set(Math.min(S.unlocked, CHAPTERS.length - 1));
+}
+
+function storyPick(k) {
+  if (k > S.unlocked) { sound.deny(); ui.notice('Finish the chapter before it first'); return; }
+  sound.blip(true);
+  ui.show('story', false);
+  // a fresh run state; starting past chapter 0 hands you requisition credits and opens the shop first
+  G.mode = 'story';
+  testHud(false);
+  arsenal.reset();
+  Object.assign(G, { wave: 1, credits: 0, kills: 0, heads: 0, earned: 0, levels: {}, spawnQ: [], phase: 'story' });
+  S.prints = 25;
+  S.fromCh = false;
+  const credits = [0, 0, 1600, 3400, 5600][k] || 0;
+  if (credits > 0) {
+    G.credits = credits;
+    for (const w of CHAPTERS[k - 1].give) arsenal.owned[w] = true;
+    S.ch = k - 1;
+    S.next = k;
+    openShop();
+  } else beginChapter(k);
+}
+
+function beginChapter(k) {
+  S.ch = k; S.next = k;
+  const ch = chapter();
+  withBoot(ch.map, `Compiling ${ch.place}…`, () => {
+    loadMap(ch.map);
+    G.mode = 'story';
+    G.phase = 'story';
+    G.wave = ch.diff;
+    zombies.clear(); clearPickups(); fx.clear();
+    player.reset(map.playerStart, map.playerYaw);
+    applyLevels();
+    for (const w of ch.give) if (!arsenal.owned[w]) { arsenal.owned[w] = true; }
+    arsenal.refill();
+    arsenal.select(ch.give[ch.give.length - 1]);
+    arsenal.root.visible = false;
+    player.flashOn = true;
+    world.updateFlow(player.pos.x, player.pos.z);
+    S.cp = [map.playerStart.x, map.playerStart.z];
+    S.active = false; S.cur = null; S.outro = false;
+    beacon.visible = false;
+    ui.clearRadio();
+    playCine(ch, ch.intro, () => {
+      ui.only('hud');
+      ui.setStoryHud(true, printTag());
+      state = 'playing';
+      grabMouse();
+      arsenal.root.visible = true;
+      ui.banner(`Chapter ${ch.num}`, ch.title, k % 2 === 1, 3);
+      sound.waveStart();
+      const newGun = ch.give[ch.give.length - 1];
+      if (k > 1 && newGun !== 'rifle') ui.notice(`${WEAPONS.find((w) => w.id === newGun).name} issued`, 3);
+      S.active = true;
+      S.trickleT = 5;
+      storyStep(0);
+    });
+  });
+}
+
+function storyStep(i, quiet = false) {
+  const ch = chapter();
+  S.step = i;
+  S.cur = ch.steps[i] || null;
+  S.holdT = 0; S.midI = 0; S.cnt = {}; S.shots = arsenal.shotN; S.hooked = !!player.hook;
+  S.lastYaw = player.yaw; S.lastPos.copy(player.pos);
+  const st = S.cur;
+  if (!st) { chapterDone(); return; }
+  if (st.cp) S.cp = st.cp;
+  if (st.k === 'clear') { S.clearQ = st.spawn.slice(); S.clearT = 1.2; }
+  if (st.dummies) {
+    for (const p of map.dummies || []) { const z = zombies.spawn('walker', p, 0.6, 0.0001); z.yaw = Math.PI; }
+  }
+  if (!quiet && st.radio) for (const [who, text] of st.radio) ui.radio(who, text);
+  if (st.at) {
+    beacon.position.set(st.at[0], st.at[1], st.at[2]);
+    const r = st.k === 'hold' ? st.r : st.r || 2.2;
+    zone.scale.setScalar(r); zoneFill.scale.setScalar(r);
+    zoneFill.visible = st.k === 'hold';
+    beacon.visible = true;
+  } else beacon.visible = false;
+  if (map.setAlarm) map.setAlarm(st.k === 'hold' || st.k === 'clear');
+  ui.objective(`${ch.num} // ${ch.title}  ·  ${i + 1}/${ch.steps.length}`, st.label, st.keys || '', true);
+  ui.objProgress(st.k === 'hold' || st.k === 'do' ? 0 : null);
+}
+
+function stepDone() {
+  const st = S.cur;
+  if (!st) return;
+  if (st.at && st.at[1] < 0.5 && st.k !== 'do') S.cp = [st.at[0], st.at[2]];
+  sound.objective();
+  if (st.at) fx.ring(_p.set(st.at[0], st.at[1] + 0.1, st.at[2]), [2.4, 3.2, 0.3], (st.r || 2.2) * 1.6, 0.6);
+  S.cur = null;
+  const next = () => {
+    ui.radioQ.length = 0; // drop lines still waiting from the last beat; the one playing finishes
+    if (st.done) for (const [who, text] of st.done) ui.radio(who, text);
+    storyStep(S.step + 1);
+  };
+  if (st.term) openTerm(st.term, next); else next();
+}
+
+function chapterDone() {
+  const ch = chapter();
+  S.active = false; S.cur = null;
+  beacon.visible = false;
+  if (map.setAlarm) map.setAlarm(false);
+  ui.objective(`${ch.num} // ${ch.title}`, 'Chapter complete', '');
+  ui.objProgress(null);
+  const bonus = ch.tutorial ? 300 : 600 + S.ch * 300;
+  G.credits += bonus; G.earned += bonus;
+  G.bonus = bonus;
+  if (S.ch + 1 > S.unlocked) { S.unlocked = Math.min(CHAPTERS.length - 1, S.ch + 1); store.set('nullwave.story', S.unlocked); }
+  if (S.ch === CHAPTERS.length - 1) { S.done = true; store.set('nullwave.storyDone', true); }
+  ui.banner('Chapter complete', `${ch.title}  //  +${bonus} credits`, true, 2.6);
+  sound.waveClear();
+  S.outroT = 3.2; S.outro = true;
+}
+
+function outroPages(ch) {
+  if (S.ch !== CHAPTERS.length - 1) return ch.outro;
+  const shells = S.prints - 24;
+  return [...ch.outro, { black: true, text: `END OF CAMPAIGN\nSHELLS PRINTED: ${shells}\nHUSKS RECLAIMED: ${G.kills}  /  HEADSHOTS: ${G.heads}` }];
+}
+
+function afterOutro() {
+  const k = S.ch;
+  if (k === CHAPTERS.length - 1) { toMenu(); ui.notice('Campaign complete. Endless mode is always open.', 4); return; }
+  if (chapter().tutorial) { beginChapter(k + 1); return; }
+  S.next = k + 1;
+  S.fromCh = true;
+  openShop();
+}
+
+function storyShopText() {
+  const n = CHAPTERS[S.next];
+  const prev = CHAPTERS[S.next - 1];
+  const head = S.fromCh && prev ? `Chapter ${prev.num} complete. +${G.bonus} credits. ` : 'Requisition before deployment. ';
+  return { sub: `${head}Spend now, then continue to chapter ${n.num}: ${n.title}.`, deploy: `Continue to chapter ${n.num}` };
+}
+
+// count what the tutorial asks for
+function countActs(dt) {
+  const ev = player.events, c = S.cnt;
+  const add = (k, v = 1) => { c[k] = (c[k] || 0) + v; };
+  add('move', Math.hypot(player.pos.x - S.lastPos.x, player.pos.z - S.lastPos.z) * (player.grounded ? 1 : 0));
+  S.lastPos.copy(player.pos);
+  let dy = player.yaw - S.lastYaw; S.lastYaw = player.yaw;
+  dy = Math.atan2(Math.sin(dy), Math.cos(dy));
+  add('look', Math.abs(THREE.MathUtils.radToDeg(dy)) + Math.abs(player.pitch - (S.lastPitch ?? player.pitch)) * 57.3);
+  S.lastPitch = player.pitch;
+  if (player.sprinting && player.speed > 6) add('sprint', dt);
+  if (ev.jumped || ev.wallJump) add('jump');
+  if (ev.double) add('double');
+  if (ev.slide) add('slide');
+  if (ev.dash) add('dash');
+  if (ev.pad) add('pad');
+  if (ev.slam) add('slam');
+  if (player.wallRun) add('wallrun', dt);
+  const hooked = !!player.hook;
+  if (hooked && !S.hooked) add('grapple');
+  S.hooked = hooked;
+  if (arsenal.shotN !== S.shots) { add('shoot', arsenal.shotN - S.shots); S.shots = arsenal.shotN; }
+  if (arsenal.reloading) c.reload = 1;
+}
+
+function spawnStory(type) {
+  const r = waveRoster(chapter().diff);
+  return zombies.spawn(type, pickSpawn(), r.hpScale, r.speedScale);
+}
+function pickMix(mix) {
+  let sum = 0;
+  for (const k in mix) sum += mix[k];
+  let r = Math.random() * sum;
+  for (const k in mix) { r -= mix[k]; if (r <= 0) return k; }
+  return 'walker';
+}
+
+function updateStory(dt) {
+  if (S.outro) {
+    S.outroT -= dt;
+    // let the last radio line finish, but never hold the outro for long
+    if (S.outroT < 0 && (!ui.radioBusy() || S.outroT < -6)) { S.outro = false; ui.clearRadio(); const ch = chapter(); playCine(ch, outroPages(ch), afterOutro); }
+    return;
+  }
+  const st = S.cur;
+  if (!S.active || !st) return;
+  const ch = chapter();
+  // director: a trickle that surges during holds
+  const sg = st.k === 'hold' && st.surge;
+  const cap = sg ? sg.cap : ch.cap, every = sg ? sg.every : ch.every;
+  S.trickleT -= dt;
+  if (st.k !== 'clear' && cap > 0 && S.trickleT <= 0 && zombies.aliveCount < cap) {
+    S.trickleT = every * (0.6 + Math.random() * 0.8);
+    spawnStory(pickMix(sg ? sg.mix : ch.mix));
+  }
+  if (st.k === 'clear') {
+    S.clearT -= dt;
+    if (S.clearQ.length && S.clearT <= 0) { S.clearT = 0.45; spawnStory(S.clearQ.shift()); }
+    if (!S.clearQ.length && zombies.aliveCount === 0 && S.clearT < 0) stepDone();
+    return;
+  }
+  if (st.k === 'do') {
+    countActs(dt);
+    if (st.act === 'kill') {
+      S.cnt.kill = S.cnt.kill || 0;
+      ui.objProgress(S.cnt.kill / st.n);
+      if (S.cnt.kill >= st.n) stepDone();
+      return;
+    }
+    const v = S.cnt[st.act] || 0;
+    ui.objProgress(v / st.n);
+    if (v >= st.n) stepDone();
+    return;
+  }
+  const dx = player.pos.x - st.at[0], dz = player.pos.z - st.at[2], dy = player.pos.y - st.at[1];
+  const r = st.k === 'hold' ? st.r : st.r || 2.2;
+  const inZone = Math.hypot(dx, dz) < r && dy > -1.2 && dy < 4;
+  if (st.k === 'reach') { if (inZone) stepDone(); return; }
+  // hold
+  if (inZone) S.holdT += dt;
+  if (inZone !== S.inZone) {
+    S.inZone = inZone;
+    ui.objective(`${ch.num} // ${ch.title}  ·  ${S.step + 1}/${ch.steps.length}`, inZone ? st.label : 'Get back in the zone', '');
+  }
+  ui.objProgress(S.holdT / st.time, !inZone);
+  while (st.mid && S.midI < st.mid.length && S.holdT / st.time >= st.mid[S.midI][0]) { const [, who, text] = st.mid[S.midI++]; ui.radio(who, text); }
+  if (S.holdT >= st.time) { S.inZone = false; stepDone(); }
+}
+
+function storyHud() {
+  const st = S.cur;
+  if (!st || !st.at || !beacon.visible) { ui.objMarker(false); ui.compassObj(null); return; }
+  _p.set(st.at[0], st.at[1] + 1.8, st.at[2]);
+  const d = Math.hypot(_p.x - player.pos.x, _p.z - player.pos.z);
+  if (d < 2.5 && Math.abs(player.pos.y - st.at[1]) < 3) { ui.objMarker(false); ui.compassObj(null); return; }
+  const bearing = ((THREE.MathUtils.radToDeg(Math.atan2(_p.x - player.pos.x, -(_p.z - player.pos.z))) % 360) + 360) % 360;
+  ui.compassObj(bearing, heading());
+  _p.project(camera);
+  const W = window.innerWidth, H = window.innerHeight;
+  let x = (_p.x * 0.5 + 0.5) * W, y = (-_p.y * 0.5 + 0.5) * H;
+  const behind = _p.z > 1;
+  if (behind) { x = W - x; y = H - y; }
+  const m = 48;
+  const off = behind || x < m || x > W - m || y < m || y > H - m;
+  if (off) {
+    // pin to the screen edge in the direction of the objective
+    const cx = W / 2, cy = H / 2;
+    let vx = x - cx, vy = y - cy;
+    if (behind && Math.abs(vy) < 1) vy = 1;
+    const s = Math.min((cx - m) / Math.max(1e-3, Math.abs(vx)), (cy - m) / Math.max(1e-3, Math.abs(vy)));
+    x = cx + vx * s; y = cy + vy * s;
+  }
+  ui.objMarker(true, x, y, `${Math.round(d)} m`, off);
+}
+
+// ---------- cutscenes ----------
+const _cf = new THREE.Vector3(), _ct = new THREE.Vector3();
+function playCine(ch, pages, done) {
+  state = 'cine';
+  releaseMouse();
+  arsenal.root.visible = false;
+  ui.only('cine');
+  S.cine = { ch, pages, i: -1, t: 0, done, cam: null };
+  sound.cine();
+  cineNext();
+}
+function cineNext() {
+  const c = S.cine;
+  if (!c) return;
+  if (c.i >= 0 && ui.typing('cine-txt')) { ui.finishType('cine-txt'); return; }
+  c.i++;
+  if (c.i >= c.pages.length) { const d = c.done; S.cine = null; d(); return; }
+  const pg = c.pages[c.i];
+  c.t = 0;
+  if (pg.cam) c.cam = pg.cam;
+  ui.cinePage(c.ch, pg);
+  if (pg.who) sound.radio(pg.who); else sound.blip();
+}
+function cineSkip() {
+  const c = S.cine;
+  if (!c) return;
+  S.cine = null;
+  c.done();
+}
+function updateCine(dt) {
+  const c = S.cine;
+  if (!c) return;
+  c.t += dt;
+  const pg = c.pages[c.i];
+  // auto-advance once the text has been up for a while
+  if (pg && !ui.typing('cine-txt') && c.t > 4 + pg.text.length / 22) cineNext();
+  const cam = c.cam || [map.menuCam.pos.x, map.menuCam.pos.y, map.menuCam.pos.z, map.menuCam.target.x, map.menuCam.target.y, map.menuCam.target.z];
+  _cf.set(cam[0], cam[1], cam[2]); _ct.set(cam[3], cam[4], cam[5]);
+  // slow push in with a little drift
+  const k = Math.min(1, c.t / 14) * 0.12;
+  camera.position.lerpVectors(_cf, _ct, k);
+  camera.position.x += Math.sin(t * 0.13) * 0.6;
+  camera.position.y += Math.sin(t * 0.19) * 0.2;
+  camera.lookAt(_ct);
+  player.flash.intensity = 0;
+}
+
+// ---------- terminals ----------
+function openTerm(term, done) {
+  state = 'term';
+  spaceGuard = performance.now() + 600;
+  releaseMouse();
+  const fill = (s) => s.replace(/\{PRINT\}/g, printTag()).replace(/\{LOST\}/g, printName(S.prints - 1));
+  S.term = { term: { ...term, pages: term.pages.map(fill) }, i: 0, done };
+  ui.termPage(S.term.term, 0);
+  ui.show('term', true);
+  sound.termOpen();
+}
+function termNext(close = false) {
+  const tm = S.term;
+  if (!tm) return;
+  if (!close && ui.typing('term-txt')) { ui.finishType('term-txt'); return; }
+  tm.i++;
+  if (close || tm.i >= tm.term.pages.length) {
+    S.term = null;
+    ui.show('term', false);
+    state = 'playing';
+    grabMouse();
+    sound.blip(true);
+    tm.done();
+    return;
+  }
+  ui.termPage(tm.term, tm.i);
+  sound.termPage();
+}
+
+// ---------- death ----------
+function storyRespawn() {
+  S.prints++;
+  zombies.clear(); clearPickups();
+  ui.show('over', false);
+  ui.only('hud');
+  ui.setStoryHud(true, printTag());
+  ui.clearRadio();
+  const cp = S.cp || [map.playerStart.x, map.playerStart.z];
+  const st = chapter().steps[S.step];
+  let yaw = map.playerYaw;
+  if (st && st.at) yaw = Math.atan2(-(st.at[0] - cp[0]), -(st.at[2] - cp[1]));
+  player.reset(new THREE.Vector3(cp[0], 0, cp[1]), yaw);
+  applyLevels();
+  arsenal.refill();
+  arsenal.root.visible = true;
+  camera.rotation.z = 0;
+  world.updateFlow(player.pos.x, player.pos.z);
+  S.active = true; S.trickleT = 4; S.inZone = false;
+  storyStep(S.step, true);
+  state = 'playing';
+  grabMouse();
+  ui.banner(`Print 26-${printTag()}`, 'Continuity restored. Try to keep this one.', true, 2.8);
+  ui.radio('ORIEL', [
+    'Welcome back, Shell. You will not remember the last one. That is a mercy.',
+    'Reprinted. The stock is plentiful.',
+    'Another print. KALO bills these to your account.',
+    'Back again. Some of you is new, some of you is the queue.',
+  ][S.prints % 4]);
+}
 
 // ---------------------------------------------------------------- grapple
 const HOOK_RANGE = 42;
@@ -729,6 +1171,7 @@ function startTest() {
   const go = () => {
     loadMap('proving');
     G.mode = 'test';
+    ui.setStoryHud(false);
     zombies.clear(); clearPickups(); fx.clear();
     player.reset(map.playerStart, map.playerYaw);
     arsenal.reset();
@@ -880,6 +1323,7 @@ function frame() {
     updatePickups(dt);
     hookTarget = findHook();
     if (G.mode === 'test') updateTest(dt);
+    if (G.mode === 'story') { updateStory(dt); ui.radioTick(dt); }
     if (G.phase === 'combat') {
       G.spawnT -= dt;
       if (G.spawnQ.length && G.spawnT <= 0 && zombies.aliveCount < G.roster.maxAlive) {
@@ -891,6 +1335,8 @@ function frame() {
       G.interT -= dt;
       if (G.interT <= 0 && zombies.list.length === 0) openShop();
     }
+  } else if (state === 'cine') {
+    updateCine(rdt);
   } else if (state === 'over') {
     deathT += dt;
     const k = Math.min(1, deathT / 1.2);
@@ -905,6 +1351,15 @@ function frame() {
   if (pipe.rtEnabled && !live && state !== 'over') { pipe.beginSpheres(); pipe.endSpheres(); }
 
   for (const f of map.builder.updaters) f(dt, t);
+  if (beacon.visible) {
+    diamond.rotation.y = t * 2; diamond.position.y = 1.6 + Math.sin(t * 2.4) * 0.15;
+    // fade the column out as you walk into it, or the screen goes lime
+    const bd = Math.hypot(player.pos.x - beacon.position.x, player.pos.z - beacon.position.z);
+    beamMat.opacity = (0.16 + Math.sin(t * 3) * 0.06) * THREE.MathUtils.clamp((bd - 1.5) / 7, 0, 1);
+    beam.visible = beamMat.opacity > 0.005;
+    diamond.visible = bd > 2.5;
+    zoneMat.opacity = S.inZone ? 1 : 0.55 + Math.sin(t * 5) * 0.25;
+  }
   camera.updateMatrixWorld();
   camera.getWorldDirection(_fwd);
   updateHookVisuals(rdt, live);
@@ -913,7 +1368,7 @@ function frame() {
   rain.material.uniforms.uLightning.value = lightning;
 
   sound.setListener(camera.position, _fwd);
-  sound.update(live && G.phase === 'combat' ? 1 : 0);
+  sound.update(live && (G.phase === 'combat' || (G.mode === 'story' && S.cur && (S.cur.k === 'hold' || S.cur.k === 'clear'))) ? 1 : 0);
 
   if (pipe.rtEnabled) { updateRTLights(); pipe.updateBoxes(camera.position); }
   followSun();
@@ -935,8 +1390,10 @@ function frame() {
   if (live || state === 'paused' || state === 'shop') {
     const st = arsenal.stats();
     ui.hud({
-      wave: G.wave, left: G.spawnQ.length + zombies.aliveCount, credits: G.credits, kills: G.kills,
-      mapShort: G.mode === 'test' ? 'PROVING' : MAPS[mapIndex].name.split(' ')[0],
+      wave: G.mode === 'story' ? S.ch : G.wave,
+      left: G.mode === 'story' ? zombies.aliveCount + (S.cur && S.cur.k === 'clear' ? S.clearQ.length : 0) : G.spawnQ.length + zombies.aliveCount,
+      credits: G.credits, kills: G.kills,
+      mapShort: map.id === 'proving' ? 'PROVING' : MAPS.find((m) => m.id === map.id).name.split(' ')[0],
       hp: player.hp, maxHp: player.maxHp,
       gunName: st.name, ammo: arsenal.ammo[arsenal.current], mag: st.mag,
       reload: arsenal.reloading ? 1 - arsenal.reloadT / arsenal.reloadMax : 0,
@@ -951,6 +1408,7 @@ function frame() {
         bearings.push(((THREE.MathUtils.radToDeg(Math.atan2(z.pos.x - player.pos.x, -(z.pos.z - player.pos.z))) % 360) + 360) % 360);
       }
       ui.compass(heading(), bearings);
+      if (G.mode === 'story') storyHud();
     }
   }
   $('focus-hint').classList.toggle('show', !document.hasFocus() && state !== 'boot');
@@ -979,7 +1437,8 @@ async function boot() {
   last = performance.now();
 }
 
-window.__game = { get state() { return state; }, set state(v) { state = v; }, get world() { return world; }, G, player, zombies, arsenal, settings, pipe, startRun, selectMap, applyGraphics, openShop, nextWave, camera, get map() { return map; }, menuAction };
+window.__game = { get state() { return state; }, set state(v) { state = v; }, get world() { return world; }, G, player, zombies, arsenal, settings, pipe, startRun, selectMap, applyGraphics, openShop, nextWave, camera, get map() { return map; }, menuAction,
+  S, storyPick, beginChapter, cineNext, cineSkip, termNext, storyStep, stepDone, CHAPTERS };
 
 requestAnimationFrame(frame);
 boot();

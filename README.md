@@ -43,6 +43,32 @@ Kills are weapon specific: shotgun blasts at close range burst husks apart, the 
 them down the beam, headshots pop heads, body shots tear limbs off, and the pulse SMG dissolves them
 into light. Heavy hits can rip an arm off a husk that keeps coming. A ground slam bursts anything nearby.
 
+### Story: SATIETY
+
+**Story** on the main menu starts the campaign. Ring 9, an orbital colony of 41,206 people, is fed by
+one company, KALO Provisions. 212 days ago KALO released Formula 26, a ration bar that ends hunger.
+Nine days ago the ring stopped answering. You are Shell 26-Z, a body KALO printed to go and find out why,
+guided by ORIEL, the company's continuity intelligence, while a line technician called Wren keeps
+breaking into the radio.
+
+- **00 Calibration** (proving deck) is the tutorial. ORIEL walks your new shell through walking,
+  looking, sprinting, jumping and double jumping, sliding, dashing, launch pads, ground slams, wall
+  running, grappling, shooting and reloading, then a few live husks. Each prompt shows its keys.
+- **01 Field Trial** (Outpost Tau-7), **02 Distribution** (Sector 9), **03 Ascent** (Deck 03) and
+  **04 Satiety** (Plant 26) each have a run of objectives: reach a point, hold a zone while husks
+  surge (a progress bar fills while you stand in the ring), or clear what's left.
+- A lime light column, an on-screen diamond with the distance and a lime arrow on the compass point
+  to the current objective. Radio messages appear bottom-left.
+- **Terminals** open when you reach them and tell the story in pages (Enter for the next page, Esc to
+  close). The game waits while you read.
+- **Cutscenes** play at the start and end of each chapter. Enter moves to the next line, Esc skips.
+- **Dying** reprints you at the last objective you finished, as the next shell in the series
+  (26-AA, 26-AB...). Credits, weapons and upgrades carry over.
+- Between chapters there's the resupply shop, and each chapter issues a new weapon. Progress is
+  saved after every chapter, and finished chapters can be replayed from the chapter list.
+
+**Endless** is the original wave mode: pick a map with the arrow keys and survive as long as you can.
+
 ### Test field
 
 **Test field** on the main menu opens the proving ground, a movement sandbox on a platform in orbit:
@@ -51,7 +77,7 @@ strips, grapple anchors, training dummies and a timed 12-ring course (your best 
 weapon is unlocked with infinite ammo and you can't die. H spawns a pack of husks, K clears them, T
 resets you and the course.
 
-Menus also use the keyboard: arrow keys to navigate, Enter or Space to confirm, Esc to go back. In the shop between waves, N deploys the next wave.
+Menus also use the keyboard: arrow keys to navigate, Enter or Space to confirm, Esc to go back. In the shop, N deploys the next wave (or the next chapter in story mode).
 
 ## Content
 
@@ -93,7 +119,8 @@ npm run watch   # rebuild on change
 
 Source lives in `src/`:
 
-- `main.js`: game loop and state
+- `main.js`: game loop and state, including the story runner (objectives, cutscenes, terminals)
+- `story.js`: the campaign script: chapters, objectives, radio lines, terminal pages, cutscenes
 - `renderer.js`: pipeline and ray-tracing shaders
 - `maps/`: the four maps
 - `zombies.js`, `weapons.js`, `player.js`: gameplay

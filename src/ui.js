@@ -29,7 +29,7 @@ export class ListNav {
 
 export class UI {
   constructor() {
-    this.screens = ['boot', 'menu', 'settings', 'controls', 'hud', 'shop', 'pause', 'over'];
+    this.screens = ['boot', 'menu', 'settings', 'controls', 'hud', 'shop', 'pause', 'over', 'story', 'cine', 'term'];
     // HP segments
     const hb = $('h-hpbar');
     hb.innerHTML = Array.from({ length: 20 }, () => '<i></i>').join('');
@@ -50,6 +50,9 @@ export class UI {
     this.noticeT = 0;
     this.hurtT = 0;
     this.cache = {};
+    this.typers = {};
+    this.radioQ = []; this.radioCur = null; this.radioT = 0; this.radioGap = 0;
+    this.onRadio = null;
   }
 
   show(id, on = true) { $(id).classList.toggle('show', on); }
@@ -67,6 +70,12 @@ export class UI {
     $('gfx-val').textContent = t; $('gfx-val2').textContent = t;
     $('h-rt').classList.toggle('on', mode === 'rt');
     $('h-rt').textContent = mode === 'rt' ? 'RAY TRACING ON' : '';
+  }
+
+  overText(k, h, retry) {
+    $('over-k').textContent = k;
+    $('over-h').innerHTML = h;
+    $('over-retry').textContent = retry;
   }
 
   setBest(best) {
@@ -183,16 +192,128 @@ export class UI {
     this.noticeT = dur;
   }
 
+  // ---------- typewriter ----------
+  typeInto(id, text, cps = 60) {
+    const el = $(id);
+    el.textContent = '';
+    this.typers[id] = { el, text, n: 0, cps };
+  }
+  typing(id) { const t = this.typers[id]; return !!t && t.n < t.text.length; }
+  finishType(id) { const t = this.typers[id]; if (t) { t.n = t.text.length; t.el.textContent = t.text; } }
+
+  // ---------- story HUD ----------
+  setStoryHud(on, print = '') {
+    $('hud').classList.toggle('story', on);
+    this.setText('h-ltop', on ? 'Hostiles' : 'Hostiles left');
+    this.setText('h-wlabel', on ? 'Chapter' : 'Wave');
+    this.setText('h-hplabel', on ? `Shell 26-${print}` : 'Shell integrity');
+    if (!on) { this.objMarker(false); this.compassObj(null); this.clearRadio(); }
+  }
+
+  objective(head, text, keys = '', flash = false) {
+    $('obj-k').textContent = head;
+    $('obj-t').textContent = text;
+    $('obj-keys').textContent = keys;
+    if (flash) { const el = $('obj-t'); el.classList.remove('flash'); void el.offsetWidth; el.classList.add('flash'); }
+  }
+
+  objProgress(p, out = false) {
+    const bar = $('obj-bar');
+    bar.classList.toggle('on', p != null);
+    bar.classList.toggle('out', !!out);
+    if (p != null) $('obj-fill').style.width = `${Math.round(Math.min(1, p) * 100)}%`;
+  }
+
+  objMarker(on, x = 0, y = 0, dist = '', edge = false) {
+    const m = $('objmark');
+    m.classList.toggle('on', on);
+    if (!on) return;
+    m.classList.toggle('edge', edge);
+    m.style.left = `${x}px`; m.style.top = `${y}px`;
+    this.setText('objmark-d', dist);
+  }
+
+  compassObj(bearing, heading = 0) {
+    const el = $('c-obj');
+    if (bearing == null) { el.classList.remove('on'); return; }
+    const W = $('compass').clientWidth, ppd = W / 180;
+    let r = bearing - heading;
+    r = ((r + 540) % 360) - 180;
+    const c = Math.max(-88, Math.min(88, r));
+    el.classList.add('on');
+    el.style.left = `${W / 2 + c * ppd}px`;
+  }
+
+  radio(who, text) { this.radioQ.push({ who, text }); }
+  clearRadio() { this.radioQ.length = 0; this.radioCur = null; this.radioT = 0; $('radio').classList.remove('on'); }
+  radioBusy() { return !!this.radioCur || this.radioQ.length > 0; }
+  radioTick(dt) {
+    if (this.radioCur) {
+      this.radioT -= dt;
+      if (this.radioT <= 0) { this.radioCur = null; this.radioGap = 0.45; $('radio').classList.remove('on'); }
+      return;
+    }
+    if (this.radioGap > 0) { this.radioGap -= dt; return; }
+    const r = this.radioQ.shift();
+    if (!r) return;
+    this.radioCur = r;
+    this.radioT = 2.6 + r.text.length / 15;
+    const box = $('radio');
+    box.classList.toggle('wren', r.who === 'WREN');
+    $('r-who').textContent = r.who;
+    box.classList.remove('on'); void box.offsetWidth; box.classList.add('on');
+    this.typeInto('r-txt', r.text, 48);
+    if (this.onRadio) this.onRadio(r.who);
+  }
+
+  // ---------- cutscenes + terminals ----------
+  cinePage(ch, page) {
+    $('cine-ch').textContent = `CHAPTER ${ch.num} // ${ch.title}`;
+    $('cine-place').textContent = ch.place;
+    const big = !!page.big;
+    $('cine-black').classList.toggle('on', !!page.black);
+    $('cine-big').textContent = big ? page.text : '';
+    const who = $('cine-who');
+    who.textContent = page.who || '';
+    who.className = `cine-who ${(page.who || '').toLowerCase()}`;
+    const txt = $('cine-txt');
+    txt.classList.toggle('narr', !page.who);
+    if (big) { txt.textContent = ''; this.typers['cine-txt'] = null; } else this.typeInto('cine-txt', page.text, page.who ? 55 : 42);
+  }
+
+  termPage(term, i) {
+    $('term-box').classList.toggle('wren', !!term.wren);
+    $('term-head').textContent = term.head;
+    $('term-id').textContent = term.id;
+    $('term-glyph').innerHTML = term.wren ? 'W.T<small>UNSENT<br>LINE 3<br>// DO NOT<br>EAT</small>' : 'KALO<small>PROVISIONS<br>NOTHING IS<br>WASTED<br>&#9632; 26</small>';
+    $('term-page').textContent = `${i + 1} / ${term.pages.length}`;
+    this.typeInto('term-txt', term.pages[i], 110);
+  }
+
+  renderStory(chapters, unlocked, done) {
+    $('story-items').innerHTML = chapters.map((c, i) => {
+      const locked = i > unlocked;
+      const tag = locked ? 'LOCKED' : i === 0 ? (unlocked > 0 ? 'REPLAY' : 'START') : i < unlocked || done ? 'REPLAY' : 'CONTINUE';
+      return `<li data-ch="${i}" class="${locked ? 'locked' : ''}"><span><span class="ch-n">${c.num}</span><span><span class="ch-t">${esc(c.title)}</span><span class="ch-p">${esc(c.place)}${c.tutorial ? ' / tutorial' : ''}</span></span></span><span class="val">${tag}</span></li>`;
+    }).join('');
+  }
+
   tick(dt) {
+    for (const k in this.typers) {
+      const t = this.typers[k];
+      if (!t || t.n >= t.text.length) continue;
+      t.n = Math.min(t.text.length, t.n + t.cps * dt);
+      t.el.textContent = t.text.slice(0, Math.floor(t.n));
+    }
     if (this.bannerT > 0) { this.bannerT -= dt; if (this.bannerT <= 0) $('banner').classList.remove('on'); }
     if (this.noticeT > 0) { this.noticeT -= dt; if (this.noticeT <= 0) $('notice').classList.remove('on'); }
     if (this.hurtT > 0) { this.hurtT -= dt; if (this.hurtT <= 0) $('hurt').classList.remove('on'); }
   }
 
   // ---------- shop ----------
-  renderShop(state, levels, owned) {
+  renderShop(state, levels, owned, opts = null) {
     $('s-cred').textContent = state.credits.toLocaleString('en-US');
-    $('s-sub').textContent = `Wave ${state.wave} cleared. +${state.bonus} credit bonus. Spend now, then deploy wave ${state.wave + 1}.`;
+    $('s-sub').textContent = opts ? opts.sub : `Wave ${state.wave} cleared. +${state.bonus} credit bonus. Spend now, then deploy wave ${state.wave + 1}.`;
     const rows = UPGRADES.map((u) => {
       const lvl = levels[u.id] || 0;
       const maxed = u.kind === 'weapon' ? owned[u.weapon] : lvl >= u.max;
@@ -201,13 +322,13 @@ export class UI {
       const pips = u.kind ? '' : Array.from({ length: Math.min(u.max, 8) }, (_, i) => `<i class="${i < lvl ? 'on' : ''}"></i>`).join('');
       return `<li data-u="${u.id}" class="${can ? '' : 'na'}"><span><span class="nm">${esc(u.name)}</span><span class="ds">${esc(u.desc)}</span></span><span class="pips">${pips}</span><span class="cost">${maxed ? (u.kind === 'weapon' ? 'OWNED' : 'MAX') : cost}</span></li>`;
     });
-    rows.push(`<li data-u="deploy" class="deploy"><span>Deploy wave ${state.wave + 1}</span><span></span><span class="cost">N</span></li>`);
+    rows.push(`<li data-u="deploy" class="deploy"><span>${opts ? esc(opts.deploy) : `Deploy wave ${state.wave + 1}`}</span><span></span><span class="cost">N</span></li>`);
     $('shop-items').innerHTML = rows.join('');
   }
 
-  stats(s) {
-    $('stats').innerHTML = [
+  stats(s, rows = null) {
+    $('stats').innerHTML = (rows || [
       ['Wave', s.wave], ['Kills', s.kills], ['Headshots', s.heads], ['Credits', s.earned.toLocaleString('en-US')],
-    ].map(([k, v]) => `<div><span>${k}</span><b>${esc(v)}</b></div>`).join('');
+    ]).map(([k, v]) => `<div><span>${k}</span><b>${esc(v)}</b></div>`).join('');
   }
 }

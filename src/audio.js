@@ -395,6 +395,27 @@ export class Sound {
   buy() { this.voice({ src: 'osc', wave: 'square', f0: 660, f1: 1320, dur: 0.12, gain: 0.08 }); this.voice({ src: 'osc', wave: 'square', f0: 990, f1: 1980, dur: 0.12, gain: 0.06, at: 0.08 }); }
   deny() { this.voice({ src: 'osc', wave: 'sawtooth', f0: 160, f1: 110, dur: 0.18, gain: 0.12 }); }
 
+  // ---------- story ----------
+  // radio: squelch of band-passed static, then a two-tone chirp (ORIEL clean, WREN detuned and dirty)
+  radio(who) {
+    if (!this.ctx) return;
+    const wren = who === 'WREN';
+    this.voice({ src: 'noise', dur: wren ? 0.5 : 0.22, gain: wren ? 0.13 : 0.08, filter: 'bandpass', ff0: 2200, ff1: 900, fq: 2.5 });
+    this.voice({ src: 'osc', wave: wren ? 'sawtooth' : 'square', f0: wren ? 610 : 1480, dur: 0.06, gain: 0.05, at: 0.05, detune: wren ? 40 : 0 });
+    this.voice({ src: 'osc', wave: wren ? 'sawtooth' : 'square', f0: wren ? 430 : 1970, dur: 0.07, gain: 0.045, at: 0.12, detune: wren ? -60 : 0 });
+    if (wren) this.voice({ src: 'noise', dur: 0.12, gain: 0.1, filter: 'highpass', ff0: 5000, fq: 1, at: 0.3 });
+  }
+  termOpen() {
+    this.voice({ src: 'osc', wave: 'square', f0: 220, f1: 880, dur: 0.12, gain: 0.07 });
+    this.voice({ src: 'osc', wave: 'square', f0: 1760, dur: 0.05, gain: 0.05, at: 0.14 });
+    this.voice({ src: 'noise', dur: 0.3, gain: 0.05, filter: 'highpass', ff0: 4000, fq: 0.7 });
+  }
+  termPage() { this.voice({ src: 'osc', wave: 'square', f0: 1320, f1: 990, dur: 0.05, gain: 0.05 }); }
+  objective() {
+    [523, 784, 1047].forEach((f, i) => this.voice({ src: 'osc', wave: 'triangle', f0: f, dur: 0.22, gain: 0.09, at: i * 0.07, rev: 0.3 }));
+  }
+  cine() { this.voice({ src: 'noise', buffer: this.brown, dur: 1.4, attack: 0.3, gain: 0.25, filter: 'lowpass', ff0: 300, ff1: 120, fq: 0.8, rev: 0.6 }); }
+
   waveStart() {
     if (!this.ctx) return;
     this.voice({ src: 'osc', wave: 'sawtooth', f0: 220, f1: 440, dur: 1.2, gain: 0.12, filter: 'lowpass', ff0: 600, ff1: 3000, rev: 1 });

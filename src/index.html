@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>NULL//WAVE</title>
-<meta name="claude:search" content="NULL//WAVE is a keyboard-only first-person zombie wave survival shooter in an acid-lime and cobalt graphic sci-fi style. Players pick one of three maps, a rainy jungle outpost, a neon city or an orbital hangar, then fight escalating waves with WASD, E, Space and arrow keys, buying upgrades and weapons between waves. It has a switchable ray-traced graphics mode with reflections, ambient occlusion and volumetric light.">
+<meta name="claude:search" content="NULL//WAVE is a keyboard-only first-person zombie wave survival shooter in an acid-lime and cobalt graphic sci-fi style. It has a story campaign with cutscenes and terminals about a ration corporation feeding an orbital ring, a movement tutorial, and an endless mode where players pick one of four maps and fight escalating waves with WASD, E, Space and arrow keys, buying upgrades and weapons between waves. It has a switchable ray-traced graphics mode with reflections, ambient occlusion and volumetric light.">
 <style>/*__CSS__*/</style>
 </head>
 <body>
@@ -35,7 +35,8 @@
     <div class="label">Select zone <kbd>&larr;</kbd><kbd>&rarr;</kbd></div>
     <div class="maps" id="maps"></div>
     <ul class="items" id="menu-items">
-      <li data-act="start"><span>Deploy</span><em>Enter</em></li>
+      <li data-act="story"><span>Story</span><em id="story-val">Satiety</em></li>
+      <li data-act="start"><span>Endless</span><em>Waves</em></li>
       <li data-act="test"><span>Test field</span><em>Movement</em></li>
       <li data-act="gfx"><span>Graphics</span><b id="gfx-val">Standard</b></li>
       <li data-act="settings"><span>Settings</span></li>
@@ -84,16 +85,19 @@
 <!-- HUD -->
 <section id="hud" class="screen">
   <div class="wave-box">
-    <div class="wb-top"><span>Hostiles left</span><span id="h-map">OUTPOST</span></div>
+    <div class="wb-top"><span id="h-ltop">Hostiles left</span><span id="h-map">OUTPOST</span></div>
     <div class="wb-num" id="h-left">00</div>
-    <div class="wb-sub"><span>Wave</span><b id="h-wave">01</b></div>
+    <div class="wb-sub"><span id="h-wlabel">Wave</span><b id="h-wave">01</b></div>
   </div>
   <div class="cred-box">
     <div><span>Credits</span><b id="h-cred">0</b></div>
     <div><span>Kills</span><b id="h-kills">0</b></div>
     <div class="rt-tag" id="h-rt">RT</div>
   </div>
-  <div class="compass" id="compass"><div class="c-strip" id="c-strip"></div><div class="c-blips" id="c-blips"></div><i class="c-mark"></i></div>
+  <div class="compass" id="compass"><div class="c-strip" id="c-strip"></div><div class="c-blips" id="c-blips"></div><i class="c-obj" id="c-obj"></i><i class="c-mark"></i></div>
+  <div class="obj" id="h-obj"><div class="obj-k" id="obj-k">00 // CALIBRATION</div><div class="obj-t" id="obj-t"></div><div class="obj-keys" id="obj-keys"></div><div class="obj-bar" id="obj-bar"><i id="obj-fill"></i></div></div>
+  <div class="objmark" id="objmark"><i></i><b id="objmark-d"></b></div>
+  <div class="radio" id="radio"><div class="r-who" id="r-who">ORIEL</div><div class="r-txt" id="r-txt"></div></div>
   <div class="cross" id="cross"><i></i><i></i><i></i><i></i><b></b></div>
   <div class="hookmark" id="hookmark"><i></i></div>
   <div class="course" id="course"><span>Ring course</span><b id="c-time">0.00</b><em id="c-info"></em></div>
@@ -102,7 +106,7 @@
   <div class="hitm" id="hitm"><i></i><i></i><i></i><i></i></div>
   <div class="hurt" id="hurt"></div>
   <div class="hp-box">
-    <div class="hp-top"><span>Shell integrity</span><b id="h-hp">100</b></div>
+    <div class="hp-top"><span id="h-hplabel">Shell integrity</span><b id="h-hp">100</b></div>
     <div class="hp-bar" id="h-hpbar"></div>
   </div>
   <div class="gun-box">
@@ -128,6 +132,37 @@
   </div>
 </section>
 
+<!-- story: chapter select -->
+<section id="story" class="screen overlay">
+  <div class="sheet">
+    <div class="st-k">KALO CONTINUITY // SERIES 26</div>
+    <h2>Satiety</h2>
+    <p class="st-sub">Ring 9 has gone quiet. KALO Provisions has printed you a body and a job. Five chapters, cutscenes, terminals. Progress saves after each chapter.</p>
+    <ul class="items rows" id="story-items"></ul>
+    <p class="hint"><kbd>&uarr;</kbd><kbd>&darr;</kbd> select &nbsp; <kbd>Enter</kbd> play &nbsp; <kbd>Esc</kbd> back</p>
+  </div>
+</section>
+
+<!-- story: cutscene -->
+<section id="cine" class="screen">
+  <div class="cine-black" id="cine-black"><div class="cine-big" id="cine-big"></div></div>
+  <div class="cine-bar top"><span id="cine-ch">CHAPTER 01</span><span id="cine-place"></span></div>
+  <div class="cine-bar bot">
+    <div class="cine-who" id="cine-who"></div>
+    <div class="cine-txt" id="cine-txt"></div>
+    <div class="cine-hint"><kbd>Enter</kbd> next &nbsp; <kbd>Esc</kbd> skip</div>
+  </div>
+</section>
+
+<!-- story: terminal -->
+<section id="term" class="screen overlay">
+  <div class="term" id="term-box">
+    <div class="term-head"><span id="term-head"></span><span id="term-id"></span></div>
+    <div class="term-body"><div class="term-glyph" id="term-glyph"></div><div class="term-txt" id="term-txt"></div></div>
+    <div class="term-foot"><span id="term-page">1 / 1</span><span><kbd>Enter</kbd> next &nbsp; <kbd>Esc</kbd> close</span></div>
+  </div>
+</section>
+
 <!-- pause -->
 <section id="pause" class="screen overlay">
   <div class="sheet narrow">
@@ -145,11 +180,11 @@
 <!-- game over -->
 <section id="over" class="screen overlay red">
   <div class="sheet over">
-    <div class="over-k">Signal lost</div>
-    <h2 class="over-h">DEAD<span>/</span>RISING</h2>
+    <div class="over-k" id="over-k">Signal lost</div>
+    <h2 class="over-h" id="over-h">DEAD<span>/</span>RISING</h2>
     <div class="stats" id="stats"></div>
     <ul class="items" id="over-items">
-      <li data-act="retry"><span>Redeploy</span><em>Enter</em></li>
+      <li data-act="retry"><span id="over-retry">Redeploy</span><em>Enter</em></li>
       <li data-act="menu"><span>Main menu</span></li>
     </ul>
   </div>
