@@ -352,3 +352,16 @@ kbd.wide { min-width: 5em; }
 .radio.log { border-color: #ff1f7a; box-shadow: 6px 6px 0 rgba(255,31,122,.35); }
 .radio.log .r-who { background: #ff1f7a; color: var(--ink); }
 .radio.log .r-txt { color: #ffe0ec; }
+
+/* ---- kill chain + heal pops ---- */
+.chain { position: absolute; left: calc(50% + 70px); top: calc(50% - 46px); text-align: left; opacity: 0; transition: opacity .5s; pointer-events: none; }
+.chain.on { opacity: 1; transition: none; }
+.chain span { display: block; font: 400 9px var(--pix); letter-spacing: .2em; color: var(--paper); text-transform: uppercase; }
+.chain b { display: block; font: 900 52px/0.9 var(--disp); color: var(--lime); text-shadow: 3px 3px 0 #000; }
+.chain.on b { animation: chainpop .25s ease-out; }
+.chain.hot b { color: #ff3a1a; }
+.chain em { display: block; font: 400 9px var(--pix); color: var(--lime); font-style: normal; letter-spacing: .1em; text-transform: uppercase; }
+.ch-heal { position: absolute; left: calc(50% + 70px); top: calc(50% + 14px); font: 900 30px var(--disp); color: #5aff8a; text-shadow: 2px 2px 0 #000; opacity: 0; pointer-events: none; }
+.ch-heal.pop { opacity: 1; animation: healpop 1.4s ease-out forwards; }
+@keyframes chainpop { from { transform: scale(1.6); } to { transform: scale(1); } }
+@keyframes healpop { 0% { opacity: 1; transform: translateY(0); } 70% { opacity: 1; } 100% { opacity: 0; transform: translateY(-26px); } }

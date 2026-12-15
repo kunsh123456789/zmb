@@ -54,14 +54,21 @@ breaking into the radio.
 - **00 Calibration** (proving deck) is the tutorial. ORIEL walks your new shell through walking,
   looking, sprinting, jumping and double jumping, sliding, dashing, launch pads, ground slams, wall
   running, grappling, shooting and reloading, then a few live husks. Each prompt shows its keys.
-- **01 Field Trial** (Outpost Tau-7) is the first full mission. You find the trial cohort standing
-  at a ration dispenser, recover three data cores from the west labs while husks rise out of the
-  ground around you, blow up the feeders in the container yard that keep calling husks in, hold the
-  uplink on the ziggurat, fight Supervisor Hale, and then outrun KALO's purge to the dropship.
+- **01 Field Trial** (Outpost Tau-7) is the first full mission, built as a run through the dome.
+  Cut through the trial cohort standing at a ration dispenser, tear through the site to the west
+  labs and grab three data cores, push east to the container yard and blow up the feeders, climb the
+  ziggurat through the husks on every tier, hold the uplink, fight Supervisor Hale, then outrun
+  KALO's purge to the dropship.
 - **02 Distribution** (Sector 9), **03 Ascent** (Deck 03) and **04 Satiety** (Plant 26) still use the
   older objectives (reach a point, hold a zone, clear what's left). They are being rebuilt one at a
   time to match chapter 01, and a fifth chapter is on the way.
+- **Run and gun.** Husks stand about in packs along the route and turn on you as you get close (or
+  when you shoot nearby). Every kill patches your shell: more for close kills, kills while you're
+  moving fast, and headshots. Kills within three seconds of each other build a chain (shown next to
+  the crosshair) that heals more from five kills on and pays more credits. Chains and kill healing
+  work in Endless too.
 - Objective types:
+  - **Run**: fight your way along a route of waypoints.
   - **Reach** a point.
   - **Hold** a zone while husks surge and ambushes rise around it (a progress bar fills while you
     stand in the ring).

@@ -167,6 +167,7 @@ let returnTo = 'menu';
 const G = {
   mode: 'waves', wave: 0, credits: 0, kills: 0, heads: 0, earned: 0,
   spawnQ: [], roster: null, spawnT: 0, phase: 'combat', interT: 0, levels: {}, flowT: 0, bonus: 0, startDelay: 0,
+  chain: 0, chainAt: -99, bestChain: 0,
 };
 let dmgFlash = 0;
 let hitstop = 0, kick = 0;
@@ -311,7 +312,7 @@ function startRun() {
   arsenal.reset();
   arsenal.root.visible = true;
   player.flashOn = true;
-  Object.assign(G, { wave: 0, credits: 0, kills: 0, heads: 0, earned: 0, levels: {}, spawnQ: [], phase: 'combat' });
+  Object.assign(G, { wave: 0, credits: 0, kills: 0, heads: 0, earned: 0, levels: {}, spawnQ: [], phase: 'combat', chain: 0, bestChain: 0 });
   world.updateFlow(player.pos.x, player.pos.z);
   ui.only('hud');
   state = 'playing';
@@ -424,7 +425,7 @@ function gameOver() {
     ui.clearRadio();
     ui.objMarker(false);
     ui.overText(`Shell 26-${printTag()} lost`, 'REPRINT<span>/</span>ING', 'Reprint at checkpoint');
-    ui.stats(G, [['Chapter', chapter().num], ['Next print', `26-${printName(S.prints + 1)}`], ['Kills', G.kills], ['Headshots', G.heads]]);
+    ui.stats(G, [['Chapter', chapter().num], ['Next print', `26-${printName(S.prints + 1)}`], ['Kills', G.kills], ['Best chain', G.bestChain]]);
   } else {
     ui.overText('Signal lost', 'DEAD<span>/</span>RISING', G.mode === 'test' ? 'Restart' : 'Redeploy');
     const best = store.get('nullwave.best', null);
@@ -441,7 +442,19 @@ function resume() { ui.show('pause', false); state = 'playing'; grabMouse(); }
 
 zombies.onKill = (z, head) => {
   if (player.dashCharges < 2) player.dashRefill += 0.55; // kills feed the dash
-  const r = z.def.reward + (head ? 25 : 0);
+  // run and gun: kills in quick succession chain, every kill patches you up (more up close, on the
+  // move, or in a long chain) and a chain pays more credits
+  G.chain = t - G.chainAt < 3 ? G.chain + 1 : 1;
+  G.chainAt = t;
+  G.bestChain = Math.max(G.bestChain, G.chain);
+  const near = Math.hypot(z.pos.x - player.pos.x, z.pos.z - player.pos.z) < 5;
+  const moving = player.speed > 9;
+  let heal = 3 + (near ? 5 : 0) + (head ? 2 : 0) + (moving ? 3 : 0);
+  if (G.chain >= 5) heal *= 1.5;
+  heal = player.alive ? Math.min(heal, player.maxHp - player.hp) : 0;
+  player.hp += heal;
+  ui.chain(G.chain, Math.round(heal), moving ? 'On the run' : near ? 'Close kill' : head ? 'Headshot' : '');
+  const r = Math.round((z.def.reward + (head ? 25 : 0)) * (1 + Math.min(G.chain - 1, 10) * 0.1));
   G.credits += r; G.earned += r; G.kills++;
   if (head) G.heads++;
   if (G.mode === 'story' && S.cur && S.cur.act === 'kill') S.cnt.kill = (S.cnt.kill || 0) + 1;
@@ -557,7 +570,7 @@ const S = {
   cp: null, prints: 25, cnt: {}, lastYaw: 0, lastPos: new THREE.Vector3(), hooked: false, shots: 0,
   cine: null, term: null, next: 0, outroT: -1, inZone: false,
   pend: [], sleepers: [], got: new Set(), cores: [], targets: [], callT: 0, boss: null, bossT: 0, timer: 0,
-  mark: null, markT: 0, purge: 0, purgeK: 0, sirenT: 0, logMeshes: [],
+  mark: null, markT: 0, purge: 0, purgeK: 0, sirenT: 0, logMeshes: [], packs: [], wp: 0,
   logs: new Set(store.get('nullwave.logs', [])),
   unlocked: store.get('nullwave.story', 0), done: store.get('nullwave.storyDone', false),
 };
@@ -624,7 +637,7 @@ function storyPick(k) {
   G.mode = 'story';
   testHud(false);
   arsenal.reset();
-  Object.assign(G, { wave: 1, credits: 0, kills: 0, heads: 0, earned: 0, levels: {}, spawnQ: [], phase: 'story' });
+  Object.assign(G, { wave: 1, credits: 0, kills: 0, heads: 0, earned: 0, levels: {}, spawnQ: [], phase: 'story', chain: 0, bestChain: 0 });
   S.prints = 25;
   S.fromCh = false;
   const credits = CH_CREDITS[k] || 0;
@@ -639,7 +652,7 @@ function storyPick(k) {
 
 // everything a chapter leaves lying around: pending spawns, props, dispenser damage, the boss, the purge
 function resetStoryWorld() {
-  S.pend.length = 0; S.sleepers.length = 0;
+  S.pend.length = 0; S.sleepers.length = 0; S.packs = [];
   S.targets = []; S.boss = null; S.bossT = 0; S.mark = null;
   S.purge = 0; setPurge(0);
   clearCores(); clearLogs();
@@ -732,6 +745,10 @@ function storyStep(i, quiet = false, keepSleepers = false) {
   }
   if (st.sleepers && !keepSleepers) { S.sleepers.length = 0; for (const sl of st.sleepers) spawnSleepers(sl); }
   if (st.ambush) for (const a of st.ambush) ambush(a);
+  // packs stand along the way and only appear once you're close (keeps the husk count sane)
+  S.packs = (st.packs || []).map((pk) => ({ ...pk, up: false }));
+  if (st.k === 'run' && !quiet) S.wp = 0;
+  if (st.k === 'run' && S.wp >= st.path.length) S.wp = st.path.length - 1;
   if (st.k === 'collect') { if (!quiet) S.got = new Set(); makeCores(st); }
   if (st.k === 'destroy') {
     if (!quiet || !S.targets.length) {
@@ -745,7 +762,7 @@ function storyStep(i, quiet = false, keepSleepers = false) {
   updateMark();
   if (map.setAlarm) map.setAlarm(['hold', 'clear', 'boss', 'escape', 'destroy'].includes(st.k));
   ui.objective(stepHead(i), stepLabel(st), st.keys || '', true);
-  ui.objProgress(st.k === 'hold' || st.k === 'do' ? 0 : null);
+  ui.objProgress(st.k === 'hold' || st.k === 'do' ? 0 : st.k === 'run' ? S.wp / st.path.length : null);
 }
 
 // where the beacon and marker point: the step's spot, or the nearest core / feeder still standing
@@ -760,6 +777,7 @@ function updateMark() {
       let bd = 1e9;
       for (const T of S.targets) { if (T.dead) continue; const d = Math.hypot(T.d.x - player.pos.x, T.d.z - player.pos.z); if (d < bd) { bd = d; m = { at: [T.d.x, 0, T.d.z], r: 1.6, fill: false, tall: 2.6 }; } }
     } else if (st.k === 'boss') m = null;
+    else if (st.k === 'run') m = { at: st.path[S.wp], r: st.r || 4, fill: false };
     else if (st.at) m = { at: st.at, r: st.k === 'hold' || st.k === 'escape' ? st.r : st.r || 2.2, fill: st.k === 'hold' || st.k === 'escape' };
   }
   S.mark = m;
@@ -898,6 +916,18 @@ function spawnSleepers(sl) {
     if (world.isBlockedAt(x, z)) continue;
     const zz = zombies.spawn(pickMix(sl.mix || { walker: 1 }), new THREE.Vector3(x, 0, z), r.hpScale, r.speedScale, { dormant: { r: sl.r || 7, face: [d.x, d.z] }, quiet: true });
     S.sleepers.push(zz);
+  }
+}
+function awakeCount() { let n = 0; for (const z of zombies.list) if (!z.dead && !z.dormant) n++; return n; }
+// a group of husks standing about. They turn on you when you get close, shoot near them or hit one.
+// awake: they're already coming. y: on a roof or a tier.
+function spawnPack(pk) {
+  const r = roster();
+  for (let i = 0; i < pk.n; i++) {
+    const p = spotNear(pk.at[0], pk.at[1], pk.spread || 3.2, pk.y || 0);
+    if (!p) continue;
+    const opts = pk.awake ? { standing: true, quiet: true } : { dormant: { r: pk.r || 15, face: [p.x + Math.random() * 2 - 1, p.z + Math.random() * 2 - 1] }, quiet: true };
+    zombies.spawn(pickMix(pk.mix || { walker: 1 }), p.clone(), r.hpScale, r.speedScale, opts);
   }
 }
 function pickMix(mix) {
@@ -1136,9 +1166,12 @@ function updateStory(dt) {
   const cap = sg ? sg.cap : st.cap ?? (st.k === 'boss' ? 0 : ch.cap);
   const every = sg ? sg.every : st.every ?? ch.every;
   S.trickleT -= dt;
-  if (st.k !== 'clear' && cap > 0 && S.trickleT <= 0 && zombies.aliveCount < cap) {
+  if (st.k !== 'clear' && cap > 0 && S.trickleT <= 0 && awakeCount() < cap) {
     S.trickleT = every * (0.6 + Math.random() * 0.8);
     spawnStory(pickMix(sg ? sg.mix : st.mix || ch.mix));
+  }
+  for (const pk of S.packs) {
+    if (!pk.up && Math.hypot(pk.at[0] - player.pos.x, pk.at[1] - player.pos.z) < (pk.near || 45)) { pk.up = true; spawnPack(pk); }
   }
   S.markT -= dt;
   if (S.markT <= 0 && (st.k === 'collect' || st.k === 'destroy')) { S.markT = 0.5; updateMark(); }
@@ -1162,6 +1195,21 @@ function updateStory(dt) {
     if (v >= st.n) stepDone();
     return;
   }
+  if (st.k === 'run') {
+    const p = st.path[S.wp];
+    const dy = player.pos.y - p[1];
+    if (Math.hypot(player.pos.x - p[0], player.pos.z - p[2]) < (st.r || 4) && dy > -1.5 && dy < 4) {
+      if (p[1] < 0.5) S.cp = [p[0], p[2]];
+      S.wp++;
+      for (const [i, who, text] of st.lines || []) if (i === S.wp) ui.radio(who, text);
+      if (S.wp >= st.path.length) { stepDone(); return; }
+      sound.blip(true);
+      fx.ring(_p.set(p[0], p[1] + 0.1, p[2]), [2.4, 3.2, 0.3], 4, 0.4);
+      ui.objProgress(S.wp / st.path.length);
+      updateMark();
+    }
+    return;
+  }
   if (st.k === 'collect') {
     for (const c of S.cores) {
       c.core.rotation.y += dt * 2; c.shell.rotation.y -= dt * 1.2; c.shell.rotation.x += dt * 0.7;
@@ -1183,7 +1231,7 @@ function updateStory(dt) {
     if (S.callT <= 0) {
       S.callT = st.call.every;
       for (const T of S.targets) {
-        if (T.dead || zombies.aliveCount >= st.call.max) continue;
+        if (T.dead || awakeCount() >= st.call.max) continue;
         // they climb out of the ground at the feeder's feet, lit pink by its screen
         const z = spawnAt(pickMix(st.call.mix), T.d.front[0], T.d.front[1], 2.2, 0, { quiet: true });
         fx.burst(_p.set(z.pos.x, 0.2, z.pos.z), 24, [4, 0.3, 1.4], { speed: 3, up: 2, life: 0.7, size: 0.05 });

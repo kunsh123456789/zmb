@@ -15,7 +15,10 @@
 //   boss     a scripted boss fight: `intro` cutscene, `boss` stats, `adds` called when it roars.
 //   escape   reach `at` before `time` runs out, under a surge. Running out of time kills you.
 //   cine     an in-engine cutscene mid-chapter (`pages`).
-// Any step can also have: ambush [{at:[x,z], types, delay}] on start, sleepers [{disp, n, mix}] standing
+//   run      fight along `path` (waypoints, any height) to the last one. `lines` [[waypoint, who, text]]
+//            play as you reach waypoints.
+// Any step can also have: packs [{at:[x,z], n, mix, y, r, awake}] standing about along the way (spawned as
+// you get near, they turn on you within r or when you shoot nearby), ambush [{at:[x,z], types, delay}] on start, sleepers [{disp, n, mix}] standing
 // at a dispenser until disturbed, waves [[fraction, ambush]] during holds, cap/every/mix to override
 // the chapter's trickle, and surge {cap, every, mix}. Chapters can hide `logs` to find.
 //   do     perform a move `n` times (or for `n` seconds for timed acts). `at` just places the beacon.
@@ -87,22 +90,31 @@ export const CHAPTERS = [
     ],
     steps: [
       {
-        k: 'reach', at: [1, 0, 6.5], r: 4, cap: 0, label: 'Approach the dispenser under the module',
+        k: 'run', cap: 0, r: 4.5, cp: [4, 15], label: 'Cut through the trial site to the west labs',
+        path: [[1, 0, 6.5], [-12, 0, -2], [-26, 0, -10]],
         sleepers: [{ disp: 0, n: 10, mix: { walker: 1 } }],
-        radio: [['ORIEL', 'The trial cohort. They have been standing there for nine days. Waiting to be fed.'], ['ORIEL', 'They wake if you get close or make noise. Your choice how this starts.']],
+        packs: [
+          { at: [-10, -8], n: 6, mix: { walker: 1 } },
+          { at: [-18, 2], n: 5, mix: { walker: 1, runner: 0.6 } },
+          { at: [-30, -22], n: 6, mix: { walker: 1, runner: 0.3 } },
+        ],
+        ambush: [{ at: [6, 24], types: ['runner', 'runner', 'walker'], delay: 10 }],
+        radio: [['ORIEL', 'The trial cohort. They have stood at that dispenser for nine days, waiting to be fed.'], ['ORIEL', 'The trial data is in the west labs. The cohort is between you and it. Do not slow down.']],
+        lines: [[1, 'ORIEL', 'Every kill patches your shell. Closer and faster patches more. KALO built you to keep moving.']],
+        done: [['ORIEL', 'The data is split across three cores. The terminal by the first lab will tell you the rest.']],
       },
       {
-        k: 'clear', cap: 0, label: 'Put down the cohort', spawn: [],
-        ambush: [{ at: [6, 24], types: ['runner', 'runner', 'walker'], delay: 5 }],
-        radio: [['ORIEL', 'Efficient. They do not feel it. Probably.']],
-        done: [['ORIEL', 'The trial data is split across three cores in the west labs. The terminal at the first lab will tell you the rest.']],
-      },
-      {
-        k: 'collect', cap: 5, every: 3, label: 'Recover the trial data cores in the west labs ({n}/{total})',
+        k: 'collect', cap: 3, every: 3, label: 'Grab the trial data cores in the west labs ({n}/{total})',
+        packs: [
+          { at: [-33, -2], n: 5, mix: { walker: 1, runner: 0.4 } },
+          { at: [-38, -24], n: 5, mix: { walker: 1 } },
+          { at: [-46, 4], y: 8, n: 3, mix: { walker: 1 }, r: 10, spread: 2.5 },
+          { at: [-30, 14], n: 6, mix: { walker: 1, runner: 0.5 } },
+        ],
         items: [
           {
             at: [-35.4, 0, -12],
-            ambush: [{ at: [-28, -4], types: ['walker', 'walker', 'walker', 'runner'] }, { at: [-28, -22], types: ['walker', 'walker'], delay: 1.5 }],
+            ambush: [{ at: [-28, -4], types: ['walker', 'runner', 'runner'], delay: 0.5 }],
             term: {
               head: 'KALO PROVISIONS // TRIAL ARCHIVE', id: 'TAU-7 / LAB 1',
               pages: [
@@ -116,33 +128,60 @@ export const CHAPTERS = [
           {
             at: [-44.5, 8, 8],
             ambush: [{ at: [-34, 2], types: ['runner', 'runner', 'runner'] }],
-            radio: [['ORIEL', 'Two. Sprinters below you. They climb.']],
+            radio: [['ORIEL', 'Two. Sprinters below you. Jump down into them.']],
           },
           {
             at: [-33.5, 0, 22],
-            ambush: [{ at: [-26, 30], types: ['walker', 'walker', 'runner', 'runner'] }, { at: [-26, 14], types: ['walker', 'walker'], delay: 1 }],
+            ambush: [{ at: [-26, 30], types: ['runner', 'runner'] }],
             radio: [['ORIEL', 'Three. That is all of it.']],
           },
         ],
-        done: [['ORIEL', 'Data secured. Now, a nuisance. The dispensers in the container yard are broadcasting a feeding tone. Every husk in the dome is walking toward it.'], ['ORIEL', 'Shoot the dispensers. KALO will invoice the damage to someone else.']],
+        done: [['ORIEL', 'Data secured. Now, a nuisance. The dispensers in the container yard are broadcasting a feeding tone. Every husk in the dome is walking toward it.'], ['ORIEL', 'Go through them to the yard. Shoot the dispensers. KALO will invoice the damage to someone else.']],
+      },
+      {
+        k: 'run', cap: 4, every: 2.5, mix: { runner: 1, walker: 0.5 }, r: 4.5, label: 'Push east across the site to the container yard',
+        path: [[-18, 0, 14], [8, 0, 26], [22, 0, 8]],
+        packs: [
+          { at: [-8, 18], n: 6, mix: { walker: 1, runner: 0.4 } },
+          { at: [10, 30], n: 5, mix: { runner: 1 } },
+          { at: [14, 10], n: 6, mix: { walker: 1, runner: 0.5 } },
+        ],
+        lines: [[2, 'WREN', '—hello? Shell? Don’t stop, they’re coming from the south as well—']],
       },
       {
         k: 'destroy', targets: [1, 2, 3], hp: 280, cap: 0, cp: [24, 8], label: 'Destroy the feeders in the container yard ({n}/{total})',
-        call: { every: 4.2, mix: { walker: 1, runner: 0.5 }, max: 14 },
-        done: [['WREN', '—hello? Shell? Can you hear— good. Don’t trust the uplink. Whatever ORIEL sends home, KALO approves. Don’t let it—'], ['ORIEL', 'Interference. Ignore it. The trial sample is on the gantry. The lime pad by the containers throws you up.']],
+        call: { every: 3.6, mix: { walker: 1, runner: 0.6 }, max: 14 },
+        packs: [
+          { at: [28, -16], n: 5, mix: { walker: 1 } },
+          { at: [40, 8], n: 5, mix: { walker: 1, runner: 0.5 } },
+        ],
+        done: [['WREN', '—Shell, can you hear— good. Don’t trust the uplink. Whatever ORIEL sends home, KALO approves. Don’t let it—'], ['ORIEL', 'Interference. Ignore it. The trial sample is on the gantry. The lime pad by the containers throws you up.']],
       },
       {
-        k: 'reach', at: [45, 12.6, 0], cp: [26, 8], cap: 4, label: 'Recover the sample from the crane gantry',
-        done: [['ORIEL', 'Sample secured. Carry it to the ziggurat and hold the uplink while it transmits. They will hear it. They will come.']],
+        k: 'reach', at: [45, 12.6, 0], cp: [26, 8], cap: 5, every: 2, mix: { runner: 1 }, label: 'Recover the sample from the crane gantry',
+        done: [['ORIEL', 'Sample secured. Carry it to the top of the ziggurat. Everything between here and there wants it back.']],
       },
       {
-        k: 'hold', at: [0, 9, -47.5], r: 5, time: 40, cp: [8, -24], label: 'Hold the uplink on top of the ziggurat',
-        surge: { cap: 12, every: 1.3, mix: { walker: 1, runner: 0.5 } },
+        k: 'run', cap: 4, every: 2.5, mix: { runner: 1, walker: 0.5 }, r: 4.5, cp: [26, 8], label: 'Fight your way up the ziggurat',
+        path: [[30, 0, -24], [8, 0, -28], [0, 9, -47.5]],
+        packs: [
+          { at: [26, -32], n: 6, mix: { walker: 1, runner: 0.4 } },
+          { at: [12, -36], n: 5, mix: { runner: 1 } },
+          { at: [-6, -30], n: 6, mix: { walker: 1 } },
+          { at: [10, -46], y: 3, n: 3, mix: { walker: 1 }, r: 9, spread: 2 },
+          { at: [-10, -46], y: 3, n: 3, mix: { walker: 1 }, r: 9, spread: 2 },
+          { at: [0, -38.5], y: 3, n: 3, mix: { walker: 1, runner: 1 }, r: 9, spread: 2 },
+          { at: [7, -46], y: 6, n: 2, mix: { walker: 1 }, r: 8, spread: 1.2 },
+          { at: [-7, -46], y: 6, n: 2, mix: { walker: 1 }, r: 8, spread: 1.2 },
+        ],
+      },
+      {
+        k: 'hold', at: [0, 9, -47.5], r: 5, time: 25, cp: [8, -24], label: 'Hold the uplink while it transmits',
+        surge: { cap: 12, every: 1.1, mix: { walker: 1, runner: 0.7 } },
         waves: [
-          [0.08, { at: [0, -28], types: ['walker', 'walker', 'walker', 'walker'] }],
-          [0.3, { at: [-16, -38], types: ['runner', 'runner', 'runner'] }],
-          [0.5, { at: [16, -38], types: ['runner', 'runner', 'walker', 'walker'] }],
-          [0.72, { at: [0, -28], types: ['runner', 'runner', 'runner', 'runner'] }],
+          [0.05, { at: [0, -28], types: ['walker', 'walker', 'runner', 'runner', 'walker'] }],
+          [0.35, { at: [-16, -38], types: ['runner', 'runner', 'runner', 'runner'] }],
+          [0.65, { at: [16, -38], types: ['runner', 'runner', 'walker', 'walker', 'runner'] }],
         ],
         mid: [[0.5, 'ORIEL', 'Transmission at fifty percent. The cohort is drawn to the signal. Interesting.'], [0.85, 'WREN', 'It’s not calling for help, Shell. It’s calling them.']],
         done: [['ORIEL', 'Uplink accepted. Your dropship is warming on the south pad.']],
@@ -164,7 +203,12 @@ export const CHAPTERS = [
       },
       {
         k: 'escape', at: [-6, 2.4, 44], r: 6, time: 55, cp: [4, -14], label: 'Dome purge: reach the dropship on the south pad',
-        surge: { cap: 16, every: 0.55, mix: { runner: 1, walker: 0.4 } },
+        surge: { cap: 14, every: 0.6, mix: { runner: 1, walker: 0.4 } },
+        packs: [
+          { at: [0, 18], n: 6, mix: { walker: 1, runner: 0.6 }, r: 18 },
+          { at: [-12, 30], n: 5, mix: { runner: 1 }, r: 18 },
+          { at: [10, 30], n: 5, mix: { walker: 1 }, r: 18 },
+        ],
         radio: [['ORIEL', 'KALO has ordered a sterilization purge of Tau-7. Fifty-five seconds. The dropship will not wait. I would run.']],
         mid: [[0.5, 'WREN', 'Run, Shell! Don’t stop for them!']],
       },

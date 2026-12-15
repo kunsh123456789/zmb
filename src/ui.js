@@ -244,6 +244,22 @@ export class UI {
     el.style.left = `${W / 2 + c * ppd}px`;
   }
 
+  // kill chain: shows from the second kill in a row; the heal pops on every kill
+  chain(n, heal, tag) {
+    const el = $('chain');
+    clearTimeout(this.chainT);
+    if (n >= 2) {
+      $('ch-n').textContent = `×${n}`;
+      el.classList.toggle('hot', n >= 5);
+      el.classList.remove('on'); void el.offsetWidth; el.classList.add('on');
+      this.chainT = setTimeout(() => el.classList.remove('on'), 3000);
+    }
+    $('ch-tag').textContent = tag;
+    const h = $('ch-heal');
+    h.textContent = heal > 0 ? `+${heal}` : '';
+    h.classList.remove('pop'); void h.offsetWidth; if (heal > 0) h.classList.add('pop');
+  }
+
   // ---------- boss bar + countdown ----------
   bossBar(name, sub = '') {
     const el = $('bossbar');
