@@ -52,7 +52,7 @@ export function ringSpawns(B, radius, n, jitter = 3) {
 }
 
 // Crossed-quad foliage, instanced.
-export function foliage(B, tex, count, area, { scale = [0.8, 1.8], avoid = 1, color = 0xffffff, width = 1.6, height = 1.2, y = 0, tint = 0.15, clear = null } = {}) {
+export function foliage(B, tex, count, area, { scale = [0.8, 1.8], avoid = 1, color = 0xffffff, width = 1.6, height = 1.2, y = 0, tint = 0.15, clear = null, keep = null } = {}) {
   const p1 = new THREE.PlaneGeometry(width, height); p1.translate(0, height / 2, 0);
   const p2 = p1.clone(); p2.rotateY(Math.PI / 2);
   const p3 = p1.clone(); p3.rotateY(Math.PI / 4);
@@ -66,6 +66,7 @@ export function foliage(B, tex, count, area, { scale = [0.8, 1.8], avoid = 1, co
     const x = (Math.random() * 2 - 1) * area, z = (Math.random() * 2 - 1) * area;
     if (insideCollider(B, x, z, avoid)) continue;
     if (clear && Math.hypot(x - clear[0], z - clear[1]) < clear[2]) continue;
+    if (keep && !keep(x, z)) continue;
     const sc = scale[0] + Math.random() * (scale[1] - scale[0]);
     q.setFromEuler(new THREE.Euler(0, Math.random() * Math.PI * 2, (Math.random() - 0.5) * 0.2));
     s.set(sc, sc * (0.8 + Math.random() * 0.4), sc);

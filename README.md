@@ -54,11 +54,13 @@ breaking into the radio.
 - **00 Calibration** (proving deck) is the tutorial. ORIEL walks your new shell through walking,
   looking, sprinting, jumping and double jumping, sliding, dashing, launch pads, ground slams, wall
   running, grappling, shooting and reloading, then a few live husks. Each prompt shows its keys.
-- **01 Field Trial** (Outpost Tau-7) is the first full mission, built as a run through the dome.
-  Cut through the trial cohort standing at a ration dispenser, tear through the site to the west
-  labs and grab three data cores, push east to the container yard and blow up the feeders, climb the
-  ziggurat through the husks on every tier, hold the uplink, fight Supervisor Hale, then outrun
-  KALO's purge to the dropship.
+- **01 Field Trial** (Tau-7 Trial Site) is the first full mission, on its own long linear level: a
+  chain of open areas cut through a rainforest canyon, about 340 m from the landing pad to the
+  extraction pad. Drop off the dropship, cut through the trial cohort at the ration dispenser in the
+  plaza, run the lab street and its rooftop catwalks to grab three data cores, blow up the feeders in
+  the container yard, take the gantry across, run the ravine to the ziggurat and fight up its tiers,
+  hold the uplink on the shrine, fight Supervisor Hale, then outrun KALO's purge down the south road
+  to the dropship. Outpost Tau-7 is still in Endless.
 - **02 Distribution** (Sector 9), **03 Ascent** (Deck 03) and **04 Satiety** (Plant 26) still use the
   older objectives (reach a point, hold a zone, clear what's left). They are being rebuilt one at a
   time to match chapter 01, and a fifth chapter is on the way.

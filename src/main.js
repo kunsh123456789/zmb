@@ -7,6 +7,7 @@ import { buildCity } from './maps/city.js';
 import { buildStation } from './maps/station.js';
 import { buildPlant } from './maps/plant.js';
 import { buildProving } from './maps/proving.js';
+import { buildTrial } from './maps/trial.js';
 import { rationTex } from './textures.js';
 import { World } from './world.js';
 import { Effects } from './effects.js';
@@ -44,7 +45,7 @@ const zombies = new ZombieManager(scene, fx, sound);
 const rain = fx.makeRain();
 fx.makeDust();
 
-const BUILDERS = { outpost: buildOutpost, city: buildCity, station: buildStation, plant: buildPlant, proving: buildProving };
+const BUILDERS = { outpost: buildOutpost, city: buildCity, station: buildStation, plant: buildPlant, proving: buildProving, trial: buildTrial };
 const mapCache = {};
 let map = null, world = null;
 let mapIndex = Math.max(0, MAPS.findIndex((m) => m.id === store.get('nullwave.map', 'outpost')));
@@ -1869,7 +1870,7 @@ function frame() {
       wave: G.mode === 'story' ? S.ch : G.wave,
       left: G.mode === 'story' ? zombies.aliveCount + (S.cur && S.cur.k === 'clear' ? S.clearQ.length : 0) : G.spawnQ.length + zombies.aliveCount,
       credits: G.credits, kills: G.kills,
-      mapShort: map.id === 'proving' ? 'PROVING' : MAPS.find((m) => m.id === map.id).name.split(' ')[0],
+      mapShort: map.id === 'proving' ? 'PROVING' : map.name ? map.name.split(' ')[0] : MAPS.find((m) => m.id === map.id).name.split(' ')[0],
       hp: player.hp, maxHp: player.maxHp,
       gunName: st.name, ammo: arsenal.ammo[arsenal.current], mag: st.mag,
       reload: arsenal.reloading ? 1 - arsenal.reloadT / arsenal.reloadMax : 0,
