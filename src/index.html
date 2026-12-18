@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>NULL//WAVE</title>
-<meta name="description" content="A keyboard-only first-person zombie wave shooter. Story campaign, endless waves, wall-running, grappling and a ray-traced mode.">
+<meta name="description" content="A first-person zombie wave shooter for mouse and keyboard. Story campaign, endless waves, wall-running, grappling and a ray-traced mode.">
 <meta property="og:title" content="NULL//WAVE">
 <meta property="og:description" content="Nine days ago the ring stopped answering. KALO printed you to find out why.">
 <meta property="og:type" content="website">
@@ -14,7 +14,7 @@
 <meta property="og:image:height" content="1500">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:image" content="https://nullwave-taupe.vercel.app/cover.jpg">
-<meta name="claude:search" content="NULL//WAVE is a keyboard-only first-person zombie wave survival shooter in an acid-lime and cobalt graphic sci-fi style. It has a story campaign with cutscenes and terminals about a ration corporation feeding an orbital ring, a movement tutorial, and an endless mode where players pick one of four maps and fight escalating waves with WASD, E, Space and arrow keys, buying upgrades and weapons between waves. It has a switchable ray-traced graphics mode with reflections, ambient occlusion and volumetric light.">
+<meta name="claude:search" content="NULL//WAVE is a first-person zombie wave survival shooter in an acid-lime and cobalt graphic sci-fi style. It has a story campaign with cutscenes and terminals about a ration corporation feeding an orbital ring, a movement tutorial, and an endless mode where players pick one of four maps and fight escalating waves with WASD, the mouse (or arrow keys), E and Space, buying upgrades and weapons between waves. It has a switchable ray-traced graphics mode with reflections, ambient occlusion and volumetric light.">
 <style>/*__CSS__*/</style>
 </head>
 <body>
@@ -71,19 +71,19 @@
     <h2>Controls</h2>
     <div class="keys">
       <div><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd><span>Move</span></div>
-      <div><kbd>&larr;</kbd><kbd>&rarr;</kbd><kbd>&uarr;</kbd><kbd>&darr;</kbd><span>Look / aim (or mouse: Settings &rarr; Look with)</span></div>
+      <div><kbd class="wide">Mouse</kbd><span>Look / aim (click to capture) &middot; or arrow keys: Settings &rarr; Look with</span></div>
       <div><kbd>E</kbd><span>Shoot (hold) &middot; or left click in mouse mode</span></div>
       <div><kbd class="wide">R-Shift</kbd><span>Aim down sights (hold) &middot; or right click</span></div>
       <div><kbd>R</kbd><span>Reload</span></div>
       <div><kbd>1</kbd><kbd>2</kbd><kbd>3</kbd><kbd>4</kbd><span>Switch weapon</span></div>
-      <div><kbd>Q</kbd><span>Next weapon</span></div>
+      <div><kbd>Z</kbd><span>Next weapon &middot; or mouse wheel</span></div>
       <div><kbd class="wide">L-Shift</kbd><span>Sprint (hold) &middot; tap while moving to dash</span></div>
       <div><kbd class="wide">Space</kbd><span>Jump / double jump / wall jump</span></div>
       <div><kbd>C</kbd><span>Slide (keeps momentum)</span></div>
       <div><kbd>V</kbd><span>Dash (2 charges) &middot; or tap L-Shift</span></div>
       <div><kbd>W</kbd><span>Move along a wall mid-air to wall run</span></div>
       <div><kbd>C</kbd><span>In the air: ground slam. Jump right after landing to bounce</span></div>
-      <div><kbd>Z</kbd><span>Grapple (hold). Hooks walls and anchors, yanks husks, pulls you to brutes</span></div>
+      <div><kbd>Q</kbd><span>Grapple (hold). Hooks walls and anchors, yanks husks, pulls you to brutes</span></div>
       <div><kbd>F</kbd><span>Flashlight</span></div>
       <div><kbd>G</kbd><span>Toggle ray tracing</span></div>
       <div><kbd>Esc</kbd><kbd>P</kbd><span>Pause</span></div>
@@ -115,7 +115,7 @@
   <div class="cross" id="cross"><i></i><i></i><i></i><i></i><b></b></div>
   <div class="hookmark" id="hookmark"><i></i></div>
   <div class="course" id="course"><span>Ring course</span><b id="c-time">0.00</b><em id="c-info"></em></div>
-  <div class="testkeys" id="testkeys"><b>Proving ground</b><span><kbd>Z</kbd> grapple</span><span><kbd>C</kbd> in air: slam</span><span><kbd>H</kbd> spawn husks</span><span><kbd>K</kbd> clear</span><span><kbd>T</kbd> reset</span></div>
+  <div class="testkeys" id="testkeys"><b>Proving ground</b><span><kbd>Q</kbd> grapple</span><span><kbd>C</kbd> in air: slam</span><span><kbd>H</kbd> spawn husks</span><span><kbd>K</kbd> clear</span><span><kbd>T</kbd> reset</span></div>
   <div class="mv" id="h-mv"><div class="mv-dash"><i id="h-d0"><u></u></i><i id="h-d1"><u></u></i></div><b id="h-speed"></b></div>
   <div class="hitm" id="hitm"><i></i><i></i><i></i><i></i></div>
   <div class="hurt" id="hurt"></div>
@@ -130,6 +130,7 @@
     <div class="slots" id="h-slots"></div>
   </div>
   <div class="notice" id="notice"></div>
+  <div class="clickcap" id="clickcap"><b>Click to aim</b><span>captures the mouse &middot; Esc releases it</span></div>
   <div class="banner" id="banner"><div class="b-main" id="b-main"></div><div class="b-sub" id="b-sub"></div></div>
 </section>
 

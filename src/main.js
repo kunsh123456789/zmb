@@ -26,7 +26,9 @@ const store = {
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* storage unavailable */ } },
 };
 
-const settings = { ...DEFAULT_SETTINGS, ...store.get('nullwave.settings', {}) };
+const savedSettings = store.get('nullwave.settings', {});
+if (!(savedSettings.v >= 2)) { delete savedSettings.look; savedSettings.v = 2; } // mouse look is the default from v2
+const settings = { ...DEFAULT_SETTINGS, ...savedSettings };
 const ui = new UI();
 const sound = new Sound();
 sound.volume = settings.volume;
@@ -530,7 +532,7 @@ function handlePresses() {
       if (code === 'Escape' || code === 'KeyP') pause();
       else if (code === 'KeyR') arsenal.startReload();
       else if (code === 'KeyF') player.flashOn = !player.flashOn;
-      else if (code === 'KeyQ') arsenal.cycle(1);
+      else if (code === 'KeyZ') arsenal.cycle(1);
       else if (G.mode === 'test' && code === 'KeyH') testSpawn();
       else if (G.mode === 'test' && code === 'KeyK') { zombies.clear(); spawnDummies(); ui.notice('Field cleared'); }
       else if (G.mode === 'test' && code === 'KeyT') testReset();
@@ -1446,7 +1448,7 @@ hookHead.visible = false; scene.add(hookHead);
 let hookTarget = null, ropeT = 1, yankRope = null;
 const _e = new THREE.Vector3(), _hd = new THREE.Vector3(), _hp = new THREE.Vector3(), _rs = new THREE.Vector3(), _re = new THREE.Vector3();
 
-// What Z would grab right now: an anchor near the crosshair, then a husk, then any wall or underside.
+// What Q would grab right now: an anchor near the crosshair, then a husk, then any wall or underside.
 function findHook() {
   camera.getWorldPosition(_e); camera.getWorldDirection(_hd);
   let best = null, bestCos = Math.cos(THREE.MathUtils.degToRad(12));
@@ -1682,17 +1684,25 @@ function updateTest(dt) {
 }
 
 // ---------------------------------------------------------------- mouse look
-// Pointer lock when allowed; if the page is sandboxed without it, mouse movement over the window still turns.
+// Browsers only grant pointer lock from a click or key press, so a lock asked for at any other moment
+// (after a map finishes loading, a cutscene ending on its own) is refused: that just means "click to aim".
+// Only a page framed without pointer-lock permission is truly blocked; there, mouse movement over the
+// window still turns the view.
 let mouseFire = false, mouseAim = false, locked = false, lockFailed = false, everLocked = false;
+let lockAsk = false, clickCapOn = false; // the last request came during a click or key press
+const inFrame = (() => { try { return window.self !== window.top; } catch (e) { return true; } })();
 function lookOpts() { return { look: settings.look, mouseSens: settings.mouseSens, invertY: settings.invertY }; }
 function wantMouse() { return settings.look === 'mouse' && state === 'playing'; }
+function userGesture() { const ua = navigator.userActivation; return !ua || ua.isActive; }
 function grabMouse() {
-  if (settings.look !== 'mouse' || locked) return;
+  if (settings.look !== 'mouse' || locked || lockFailed) return;
+  if (!userGesture()) return; // it would be refused; the "click to aim" prompt asks for the click instead
+  lockAsk = true;
   const c = $('gl');
   try {
     const p = c.requestPointerLock && c.requestPointerLock();
     if (p && p.catch) p.catch(() => {});
-  } catch (e) { lockFailed = !everLocked; }
+  } catch (e) { /* the pointerlockerror event handles it */ }
 }
 function releaseMouse() { if (document.pointerLockElement) document.exitPointerLock(); mouseFire = false; mouseAim = false; }
 document.addEventListener('pointerlockchange', () => {
@@ -1702,9 +1712,11 @@ document.addEventListener('pointerlockchange', () => {
   if (!locked && state === 'playing' && settings.look === 'mouse' && !lockFailed) pause();
 });
 document.addEventListener('pointerlockerror', () => {
-  // a sandboxed page can never lock: fall back to plain mouse movement. Otherwise (e.g. right after Esc) a click retries.
-  if (!everLocked) { lockFailed = true; ui.notice('Mouse capture is blocked here: keep the pointer inside the window', 3); }
-  else if (state === 'playing') ui.notice('Click to capture the mouse', 2);
+  if (inFrame && !everLocked && lockAsk) {
+    lockFailed = true;
+    ui.notice('This frame blocks mouse capture: keep the pointer inside the window', 3);
+  }
+  lockAsk = false;
 });
 window.addEventListener('mousemove', (e) => {
   if (!wantMouse()) return;
@@ -1718,6 +1730,17 @@ window.addEventListener('mousedown', (e) => {
   if (e.button === 0) mouseFire = true;
   if (e.button === 2) mouseAim = true;
 });
+// mouse wheel / two-finger scroll: next or previous weapon
+let wheelAcc = 0, wheelT = 0;
+window.addEventListener('wheel', (e) => {
+  if (state !== 'playing') return;
+  e.preventDefault();
+  wheelAcc += e.deltaY;
+  const now = performance.now();
+  if (Math.abs(wheelAcc) < 40 || now - wheelT < 180) return;
+  arsenal.cycle(wheelAcc > 0 ? 1 : -1);
+  wheelAcc = 0; wheelT = now;
+}, { passive: false });
 window.addEventListener('mouseup', (e) => { if (e.button === 0) mouseFire = false; if (e.button === 2) mouseAim = false; });
 window.addEventListener('contextmenu', (e) => { if (state === 'playing') e.preventDefault(); });
 
@@ -1825,6 +1848,8 @@ function frame() {
     player.update(dt, new Set(), world, settings.sens, false, lookOpts());
     arsenal.update(dt, false, shotCtx);
   }
+  const wantClick = wantMouse() && !locked && !lockFailed;
+  if (wantClick !== clickCapOn) { clickCapOn = wantClick; $('clickcap').classList.toggle('on', wantClick); }
   if (pipe.rtEnabled && !live && state !== 'over') { pipe.beginSpheres(); pipe.endSpheres(); }
 
   for (const f of map.builder.updaters) f(dt, t);

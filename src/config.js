@@ -114,7 +114,8 @@ export const DEFAULT_SETTINGS = {
   graphics: 'standard', // 'standard' | 'rt'
   scale: 1, // render scale
   sens: 1, // arrow-key look sensitivity
-  look: 'keys', // 'keys' (arrow keys) | 'mouse' (mouse / touchpad with pointer lock)
+  v: 2, // settings version: saves from before v2 get mouse look, the new default
+  look: 'mouse', // 'mouse' (mouse / touchpad with pointer lock) | 'keys' (arrow keys)
   mouseSens: 1,
   invertY: false,
   speedo: true, // speedometer under the crosshair

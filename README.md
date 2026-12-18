@@ -1,6 +1,6 @@
 # NULL//WAVE
 
-A keyboard-only, first-person zombie wave survival game in an acid-lime / cobalt / hot-pink graphic sci-fi style. It's built with Three.js and ships as one self-contained `index.html` that you can double-click to play. It needs no server and no install.
+A first-person zombie wave survival game, played with mouse and keyboard (or keyboard only), in an acid-lime / cobalt / hot-pink graphic sci-fi style. It's built with Three.js and ships as one self-contained `index.html` that you can double-click to play. It needs no server and no install.
 
 ## Play
 
@@ -9,17 +9,17 @@ Open `index.html` in a desktop browser. Chrome or Edge is recommended, and a ded
 | Keys | Action |
 | --- | --- |
 | W A S D | Move |
-| Arrow keys | Look / aim (hold to accelerate) |
+| Mouse / touchpad | Look / aim. Click once to capture the pointer, Esc releases it. Arrow keys instead: Settings → Look with |
 | E | Shoot (hold for auto). Left click also shoots in mouse mode |
 | Right Shift | Aim down sights (hold). Right click also aims in mouse mode |
 | R | Reload |
-| 1 2 3 4 / Q | Pick a weapon / next weapon |
+| 1 2 3 4 / Z / mouse wheel | Pick a weapon / next weapon |
 | Left Shift | Sprint (hold); you can shoot while sprinting. Tap it while moving to dash that way |
 | Space | Jump; again mid-air to double jump; next to a wall to wall jump (3 before landing). X also jumps |
 | C | Slide (keeps your speed). In the air: ground slam. Jump right after a slam lands to bounce high |
 | W (mid-air, along a wall) | Wall run |
 | V | Dash (2 charges, brief invulnerability). Jump during a dash for a long dash-jump. Tapping Left Shift while moving also dashes |
-| Z | Grapple (hold). Hooks walls and lime anchors, yanks husks to you, pulls you to brutes |
+| Q | Grapple (hold). Hooks walls and lime anchors, yanks husks to you, pulls you to brutes |
 | F | Flashlight |
 | G | Toggle ray tracing |
 | Esc / P | Pause |
@@ -30,8 +30,9 @@ climbed automatically and small steps are walked up. Firing the shotgun or railg
 right below you blasts you upward. Kills recharge your dash, and jumping over a husk dodges its swing.
 Physics runs at a fixed 120 Hz so the game moves at the same speed at any frame rate.
 
-Look with the arrow keys, or switch **Settings → Look with → Mouse / touchpad** (click to capture the
-pointer; left click also shoots). Mouse sensitivity and invert Y are in Settings too.
+Look with the mouse or touchpad: click once to capture the pointer (left click also shoots, right
+click aims, the wheel switches weapons). To play keyboard-only, switch **Settings → Look with → Arrow
+keys** (hold to accelerate). Mouse sensitivity and invert Y are in Settings too.
 
 Gunplay: every gun has real sights (red dot, holo, bead and notch, a scope on the railgun) and zooms
 when you aim. Recoil climbs while you hold the trigger and settles when you let go, and hip-fire spread

@@ -200,6 +200,10 @@ kbd.wide { min-width: 5em; }
 
 .notice { position: absolute; left: 50%; top: 61%; transform: translateX(-50%); font: 400 13px var(--pix); color: var(--lime); text-shadow: 0 1px 3px #000; opacity: 0; transition: opacity .3s; }
 .notice.on { opacity: 1; }
+.clickcap { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); display: none; flex-direction: column; align-items: center; gap: 6px; padding: 14px 22px; background: rgba(8, 10, 16, .82); border: 2px solid var(--lime); pointer-events: none; text-align: center; }
+.clickcap.on { display: flex; }
+.clickcap b { font: 800 30px var(--disp); letter-spacing: .04em; text-transform: uppercase; color: var(--lime); }
+.clickcap span { font: 400 12px var(--mono); color: #e8e8e2; letter-spacing: .08em; text-transform: uppercase; }
 .banner { position: absolute; left: 0; right: 0; top: 22%; text-align: center; opacity: 0; transition: opacity .4s; }
 .banner.on { opacity: 1; }
 .b-main { display: inline-block; font: 900 clamp(64px, 10vw, 150px)/.85 var(--disp); color: var(--ink); background: var(--lime); padding: 6px 22px 10px; text-transform: uppercase; }

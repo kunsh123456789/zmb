@@ -45,7 +45,7 @@ export const CHAPTERS = [
     ],
     steps: [
       { k: 'do', act: 'move', n: 10, label: 'Walk', keys: 'W A S D', radio: [['ORIEL', 'Walk for me. Ten metres. Anywhere.']] },
-      { k: 'do', act: 'look', n: 270, label: 'Look around', keys: '← → ↑ ↓  or mouse', radio: [['ORIEL', 'Look around. That is the ring down there, turning. Try not to stare at it.']] },
+      { k: 'do', act: 'look', n: 270, label: 'Look around', keys: 'move the mouse  or ← → ↑ ↓', radio: [['ORIEL', 'Look around. That is the ring down there, turning. Try not to stare at it.']] },
       { k: 'do', act: 'sprint', n: 2.5, label: 'Sprint', keys: 'hold L-Shift', radio: [['ORIEL', 'Now run. Your legs are carbon lattice and something softer.']] },
       { k: 'do', act: 'jump', n: 2, label: 'Jump', keys: 'Space', done: [['ORIEL', 'Good.']] },
       { k: 'do', act: 'double', n: 2, label: 'Double jump', keys: 'Space again in the air', radio: [['ORIEL', 'Your spine has a thruster in it. Jump, then jump again in the air.']] },
@@ -54,7 +54,7 @@ export const CHAPTERS = [
       { k: 'do', act: 'pad', n: 1, at: [0, 0, 18], label: 'Use a launch pad', keys: 'step on the lime pad', radio: [['ORIEL', 'The lime pads throw you. KALO built them into every deck. Step on the one ahead.']] },
       { k: 'do', act: 'slam', n: 2, label: 'Ground slam', keys: 'C in the air', radio: [['ORIEL', 'In the air, press C to drive yourself into the floor. It hurts whatever is under you. Jump straight after landing to bounce.']] },
       { k: 'do', act: 'wallrun', n: 1.2, at: [-28, 0, -10], label: 'Wall run in the west lane', keys: 'jump at a wall, hold W', radio: [['ORIEL', 'The west lane. Jump at a wall and hold forward. Your hands will find the grip. Jump again to kick off.']] },
-      { k: 'do', act: 'grapple', n: 2, at: [0, 0, 4], label: 'Grapple to an anchor', keys: 'aim at a lime anchor, hold Z', radio: [['ORIEL', 'Grapple. Aim at a lime anchor and hold Z. It also hooks walls, pulls husks to you, and pulls you to brutes.']] },
+      { k: 'do', act: 'grapple', n: 2, at: [0, 0, 4], label: 'Grapple to an anchor', keys: 'aim at a lime anchor, hold Q', radio: [['ORIEL', 'Grapple. Aim at a lime anchor and hold Q. It also hooks walls, pulls husks to you, and pulls you to brutes.']] },
       { k: 'reach', at: [28, 0, 27], r: 3, label: 'Go to the target range (south-east)', radio: [['ORIEL', 'Weapons. The range is in the south-east corner.']] },
       { k: 'do', act: 'kill', n: 4, dummies: true, at: [28, 0, 27], label: 'Destroy the targets', keys: 'E or left click to fire, R-Shift to aim', radio: [['ORIEL', 'Those are decommissioned stock. They will not mind. Fire with E. Hold Right Shift to aim down the sights.']] },
       { k: 'do', act: 'reload', n: 1, label: 'Reload', keys: 'R', done: [['ORIEL', 'Always reload before you need to. Your predecessors learned that late.']] },

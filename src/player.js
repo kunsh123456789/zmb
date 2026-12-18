@@ -190,7 +190,7 @@ export class Player {
     const dashPress = (dashKey && !this.dashHeld) || shiftTap;
     this.dashHeld = dashKey;
     const slamPress = slideKey && !this.slideHeld && !this.grounded;
-    const hookKey = able && keys.has('KeyZ');
+    const hookKey = able && keys.has('KeyQ');
     if (hookKey && !this.hookHeld) this.events.hookReq = true; // main picks the target and calls attachHook
     if (!hookKey && this.hookHeld) this.releaseHook();
     this.hookHeld = hookKey;
