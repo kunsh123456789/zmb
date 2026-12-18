@@ -1,0 +1,6 @@
+{
+  "framework": null,
+  "installCommand": "echo 'prebuilt: index.html is committed'",
+  "buildCommand": "mkdir -p dist && cp index.html cover.jpg dist/",
+  "outputDirectory": "dist"
+}

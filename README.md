@@ -161,3 +161,7 @@ Source lives in `src/`:
 - `audio.js`: synthesized sound
 - `textures.js`: all procedural canvas art
 - `ui.js` and `style.css`: HUD and menus
+
+## Deploying
+
+`vercel.json` serves the prebuilt `index.html` as a static site (no install or bundling on Vercel; run `npm run build` and commit `index.html` first). `cover.jpg` is the cover poster, used as the page's share image.
