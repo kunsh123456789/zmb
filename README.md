@@ -165,3 +165,6 @@ Source lives in `src/`:
 ## Deploying
 
 `vercel.json` serves the prebuilt `index.html` as a static site (no install or bundling on Vercel; run `npm run build` and commit `index.html` first). `cover.jpg` is the cover poster, used as the page's share image.
+
+The Vercel project `nullwave` is connected to this repository: every push to the default branch
+(`claude/wonderful-tesla-38vfwk`) redeploys https://nullwave-taupe.vercel.app automatically.
